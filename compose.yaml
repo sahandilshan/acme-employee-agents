@@ -1,0 +1,88 @@
+# Acme's employee agents. Set up Acme in Choreo Identity & Access Management and fill in .env first
+# (see docs/set-up-acme.md), then `docker compose up --build` and open the portal.
+# Only the portal and the log console are published, and only on 127.0.0.1; the agents and the HR and
+# IT servers talk to each other on the Compose network.
+
+# Your organization generates these values, so they have no defaults: Compose stops if one is missing.
+x-node: &node
+  build: .
+  restart: unless-stopped
+  environment: &node-env
+    IAM_URL: ${IAM_URL:?set IAM_URL in .env, see docs/set-up-acme.md}
+    PORTAL_CLIENT_ID: ${PORTAL_CLIENT_ID:?set PORTAL_CLIENT_ID in .env}
+    HR_AGENT_ID: ${HR_AGENT_ID:?set HR_AGENT_ID in .env}
+    HR_AGENT_CLIENT_ID: ${HR_AGENT_CLIENT_ID:?set HR_AGENT_CLIENT_ID in .env}
+    IT_AGENT_ID: ${IT_AGENT_ID:?set IT_AGENT_ID in .env}
+    IT_AGENT_CLIENT_ID: ${IT_AGENT_CLIENT_ID:?set IT_AGENT_CLIENT_ID in .env}
+    MAYA_USER_ID: ${MAYA_USER_ID:-}
+    ARJUN_USER_ID: ${ARJUN_USER_ID:-}
+    LEO_USER_ID: ${LEO_USER_ID:-}
+    LOG_CONSOLE_URL: http://log-console:3100
+    LOG_KEY: ${LOG_KEY:-log-key-change-me}
+    LOG_CLAIMS: ${LOG_CLAIMS:-short}
+    LOG_FORMAT: ${LOG_FORMAT:-text}
+
+services:
+  log-console:
+    <<: *node
+    command: ["node", "log-console/server.js"]
+    environment:
+      <<: *node-env
+      PORT: "3100"
+    ports:
+      - "127.0.0.1:${LOG_CONSOLE_PORT:-3100}:3100"
+
+  hr-server:
+    <<: *node
+    command: ["node", "hr-server/server.js"]
+    environment:
+      <<: *node-env
+      PORT: "8000"
+
+  it-server:
+    <<: *node
+    command: ["node", "it-server/server.js"]
+    environment:
+      <<: *node-env
+      PORT: "8001"
+
+  it-agent:
+    <<: *node
+    command: ["node", "it-agent/server.js"]
+    environment:
+      <<: *node-env
+      PORT: "5002"
+      CLIENT_SECRET: ${IT_AGENT_CLIENT_SECRET:?set IT_AGENT_CLIENT_SECRET in .env}
+      IT_MCP_URL: http://it-server:8001/mcp
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.8-flash}
+
+  hr-agent:
+    <<: *node
+    command: ["node", "hr-agent/server.js"]
+    environment:
+      <<: *node-env
+      PORT: "5001"
+      PORTAL_URL: http://localhost:${PORTAL_PORT:-3000}
+      HR_AGENT_REDIRECT_URI: ${HR_AGENT_REDIRECT_URI:-http://localhost:${PORTAL_PORT:-3000}/agent/callback}
+      CLIENT_SECRET: ${HR_AGENT_CLIENT_SECRET:?set HR_AGENT_CLIENT_SECRET in .env}
+      HR_MCP_URL: http://hr-server:8000/mcp
+      IT_MCP_URL: http://it-server:8001/mcp
+      IT_AGENT_URL: http://it-agent:5002
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
+      GEMINI_MODEL: ${GEMINI_MODEL:-gemini-3.8-flash}
+
+  portal:
+    <<: *node
+    command: ["node", "portal/server.js"]
+    environment:
+      <<: *node-env
+      PORT: "3000"
+      PORTAL_URL: http://localhost:${PORTAL_PORT:-3000}
+      HR_AGENT_REDIRECT_URI: ${HR_AGENT_REDIRECT_URI:-http://localhost:${PORTAL_PORT:-3000}/agent/callback}
+      HR_SERVER_URL: http://hr-server:8000
+      IT_SERVER_URL: http://it-server:8001
+      HR_AGENT_URL: http://hr-agent:5001
+      LOG_CONSOLE_PUBLIC_URL: http://localhost:${LOG_CONSOLE_PORT:-3100}
+    ports:
+      - "127.0.0.1:${PORTAL_PORT:-3000}:3000"

@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Decision log · Acme</title>
+  <link rel="icon" href="/assets/acme.svg">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400..800&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/console.css">
+</head>
+<body>
+  <header class="bar">
+    <div class="title">
+      <img src="/assets/acme.svg" alt="">
+      <div>
+        <h1>Decision log</h1>
+        <p>Every allow and refuse, from both agents and both servers</p>
+      </div>
+    </div>
+    <div class="counts" id="counts" aria-live="polite"></div>
+  </header>
+
+  <div class="filters" role="search">
+    <div class="segmented" role="group" aria-label="View">
+      <button data-view="timeline" aria-pressed="true">Timeline</button>
+      <button data-view="services" aria-pressed="false">By service</button>
+    </div>
+    <label class="field"><span>Trace</span><input id="f-trace" placeholder="t-b5e7" spellcheck="false"></label>
+    <label class="field"><span>Person</span><select id="f-person"><option value="">Everyone</option></select></label>
+    <div class="chips" role="group" aria-label="Mode">
+      <button data-mode="own" aria-pressed="false">Own</button>
+      <button data-mode="delegated" aria-pressed="false">Delegated</button>
+      <button data-mode="user" aria-pressed="false">User</button>
+    </div>
+    <div class="chips" role="group" aria-label="Decision">
+      <button data-decision="ALLOW" aria-pressed="false">Allowed</button>
+      <button data-decision="DENY" aria-pressed="false">Refused</button>
+      <button data-decision="TOKEN" aria-pressed="false">Tokens</button>
+    </div>
+    <div class="spacer"></div>
+    <button class="link" id="reset">Clear filters</button>
+    <button class="link" id="wipe" title="Empties the log for everyone">Empty log</button>
+  </div>
+
+  <div class="body">
+    <main id="view" tabindex="-1"></main>
+    <aside class="drawer" id="drawer" hidden aria-label="Line details"></aside>
+  </div>
+  <script type="module" src="/console.js"></script>
+</body>
+</html>
