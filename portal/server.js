@@ -77,7 +77,7 @@ app.get('/config.json', (_req, res) => res.json({
 
 app.use('/assets', express.static(assetsDir));
 app.use(express.static(publicDir));
-app.get(['/callback', '/leave', '/it-help'], (_req, res) => res.sendFile('index.html', { root: publicDir }));
+app.get(['/callback', '/leave', '/it-help', '/agents'], (_req, res) => res.sendFile('index.html', { root: publicDir }));
 
 const port = Number(env('PORT', '3000'));
 app.listen(port, () => console.log(`[portal] on :${port}`));

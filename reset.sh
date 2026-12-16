@@ -1,7 +1,7 @@
 #!/bin/sh
 # Puts the sample back to how it started: the HR server, IT server, agents and log console start
 # empty, with no booked leave, no tickets, no approvals and no log lines. Open browser tabs sign out
-# on their next load. Consents and sign-in sessions live in your organization and stay.
+# on their next load, ending their sign-in session too. Consents live in your organization and stay.
 set -e
 cd "$(dirname "$0")"
 docker compose down --volumes --remove-orphans

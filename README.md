@@ -51,9 +51,11 @@ Sign in as Maya, open the log console in a second window, and ask the HR agent e
 
 Then sign out and sign in as Arjun: ask **"What is pending for me?"** and **"Approve LV-2103"**. Then try Leo: the HR Agent's panel tells him it isn't part of his role, and the log console shows the refusal.
 
-To show two people side by side, for example Maya asking for leave and Arjun approving it, sign in the second person in a private window or another browser profile. Tabs of one browser window share one sign-in session, so a second sign-in there stops with a message asking you to sign the first person out.
+To show two people side by side, for example Maya asking for leave and Arjun approving it, sign in the second person in a private window or another browser profile. Tabs of one browser window share one sign-in session, so a second sign-in there stops and offers to sign the first person out.
 
 Under each agent reply, the chain of hands shows who did each step and for whom. Click the trace ID under a reply to open that request in the log console.
+
+The Agents page shows what each agent does on its own and what you approved it to do for you, lets you remove those approvals, and lists the leave requests, decisions and tickets the agents made for you, each with its chain.
 
 ### Denials you can trigger
 
@@ -71,7 +73,7 @@ Under each agent reply, the chain of hands shows who did each step and for whom.
 ./reset.sh
 ```
 
-This rebuilds anything you changed and puts the sample back to how it started: the servers, agents and log console start empty, and open portal tabs sign out on their next load. Consents and sign-in sessions live in your organization and stay. Nothing is kept on disk, so `docker compose down` followed by `docker compose up -d` does the same.
+This rebuilds anything you changed and puts the sample back to how it started: the servers, agents and log console start empty, and open portal tabs sign out, from the portal and from Choreo Identity & Access Management, on their next load. Consents live in your organization and stay. Nothing is kept on disk, so `docker compose down` followed by `docker compose up -d` does the same.
 
 ## How it works
 

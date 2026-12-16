@@ -73,4 +73,4 @@ Compose stops if `IAM_URL`, the portal and agent IDs, or an agent secret is miss
 docker compose up -d --build
 ```
 
-Open the portal at `PORTAL_URL` and sign in with the passwords you set. `./reset.sh` starts the local services over, but consents and sign-in sessions live in your organization and stay.
+Open the portal at `PORTAL_URL` and sign in with the passwords you set. `./reset.sh` starts the local services over, and open portal tabs end their sign-in session on their next load; consents live in your organization and stay.
