@@ -2,14 +2,19 @@
 //
 // Every access token is bound to one resource server, so the portal collects three tokens:
 // the HR API with a normal sign-in, then the IT API and the HR agent chat with prompt=none, which
-// are answered from the sign-in session without asking again.
+// are answered from the sign-in session without asking again. When a silent request needs the
+// person after all (to consent, or to sign in again because the session ended), that step is asked
+// once more as a normal request.
 //
 // The silent requests carry the first sign-in's ID token as id_token_hint. If this browser's sign-in
 // session belongs to someone else (another tab signed in as another person), the answer is
-// login_required instead of that person's tokens, and every token is also checked to name one person.
+// login_required instead of that person's tokens. The normal retry would then get that person's
+// tokens, so every token is also checked to name the one person who signed in first.
 
 export const OTHER_SESSION = 'otherSession';
 const SIGN_IN_FAILED = "The sign-in couldn't be completed. Try again.";
+// Answers to prompt=none that mean the step needs the person, for example to sign in or consent.
+const NEEDS_PERSON = ['login_required', 'consent_required', 'interaction_required'];
 
 const KEY = 'acme.portal';
 
@@ -43,19 +48,20 @@ export function idClaims() {
 
 const redirectUri = () => `${location.origin}/callback`;
 
-export async function startStep(config, index) {
+export async function startStep(config, index, { interactive = false } = {}) {
   const step = STEPS[index];
   const verifier = random();
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
   const state = random();
   const stored = read();
-  stored.flow = { index, state, verifier };
+  stored.flow = { index, state, verifier, interactive };
   if (index === 0) {
     stored.tokens = {};
     delete stored.idToken;
   }
   write(stored);
   const url = new URL(`${config.iam}/oauth2/authorize`);
+  const prompt = interactive ? null : step.prompt;
   url.search = new URLSearchParams({
     response_type: 'code',
     client_id: config.clientId,
@@ -65,8 +71,8 @@ export async function startStep(config, index) {
     state,
     code_challenge: b64url(new Uint8Array(digest)),
     code_challenge_method: 'S256',
-    prompt: step.prompt,
-    ...(step.prompt === 'none' && stored.idToken ? { id_token_hint: stored.idToken } : {}),
+    ...(prompt ? { prompt } : {}),
+    ...(prompt === 'none' && stored.idToken ? { id_token_hint: stored.idToken } : {}),
   }).toString();
   location.assign(url);
 }
@@ -78,14 +84,18 @@ function fail(stored, error) {
   return { error };
 }
 
-// Handles /callback. Returns { done } after the last token, { next } when another step follows,
-// or { error } when the sign-in was refused.
+// Handles /callback. Returns { done } after the last token, { next } when another step follows
+// (with interactive: true to ask the same step again as a normal request), or { error } when the
+// sign-in was refused.
 export async function handleCallback(config) {
   const params = new URLSearchParams(location.search);
   const stored = read();
   const flow = stored.flow;
   if (!flow || params.get('state') !== flow.state) return { error: 'This sign-in link is stale. Sign in again.' };
-  if (params.get('error') === 'login_required' && flow.index > 0) return fail(stored, OTHER_SESSION);
+  if (NEEDS_PERSON.includes(params.get('error')) && flow.index > 0) {
+    if (!flow.interactive) return { next: flow.index, interactive: true, done: false, collected: flow.index };
+    return fail(stored, OTHER_SESSION);
+  }
   if (params.get('error') === 'access_denied') return { error: 'Sign-in was cancelled.' };
   if (params.get('error')) return { error: SIGN_IN_FAILED };
   const step = STEPS[flow.index];

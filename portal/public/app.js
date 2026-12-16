@@ -647,7 +647,7 @@ async function start() {
     if (result.error) return renderCollecting(pendingIndex, -1, result.error);
     renderCollecting(result.collected, result.done ? -1 : result.next);
     await new Promise((r) => setTimeout(r, result.done ? 500 : 320));
-    if (!result.done) return startStep(config, result.next);
+    if (!result.done) return startStep(config, result.next, { interactive: result.interactive });
     history.replaceState({}, '', '/leave');
   }
 
