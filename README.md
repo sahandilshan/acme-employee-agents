@@ -97,7 +97,7 @@ This rebuilds anything you changed and puts the sample back to how it started: t
            ──── exchanged token,  ─────────────►  IT MCP server
                 act=IT agent > HR agent
 
-  IT server ─── own token (org) ───────────────►  agents API: onboards a resolver per ticket
+  IT server ─── own token (org) ───────────────►  agent onboarding flow: a resolver per ticket
   Resolver ──── own token, no permissions ─────►  IT server, its own ticket only
 ```
 
@@ -125,7 +125,7 @@ Roles grant the permissions:
 | `acme-intern` | Leo | `leave:view`, `leave:apply`, `ticket:view`, `ticket:create` |
 | `acme-hr-agent-role` | HR agent | `hr.calendar`, `it-agent:invoke` |
 | `acme-it-agent-role` | IT agent | `it.status`, `it.kb` |
-| Resolver onboarding | The IT service's application | The organization permission (`org`) of the identity server's own resource server, which lets it list, create and delete agents |
+| Resolver onboarding | The IT service's application | The organization permission (`org`) of the identity server's own resource server, which lets it run the agent onboarding flow and list and delete agents |
 
 The IT agent holds no ticket permission of its own. It can open a ticket only with a person's authority, which it gets by exchanging that person's token.
 
@@ -169,8 +169,8 @@ An exchanged token can carry only permissions the person's token already had. Th
 
 When a ticket opens, on the IT help page or through the agents, the IT server onboards a resolver agent for it:
 
-1. The IT server signs in as the IT service, with an application of its own (client credentials only). Its role grants the organization permission, so its token can create agents.
-2. It creates the agent with `POST /agents`: client credentials only, a secret of its own, the IT Agent's agent type and organization unit, and `validUntil` five minutes ahead (`RESOLVER_LIFESPAN_SECONDS`). The IT service owns the agents it creates.
+1. The IT server signs in as the IT service, with an application of its own (client credentials only). Its role grants the organization permission, so its token can run agent onboarding flows.
+2. It runs the **IT Ticket Resolver Onboarding** flow, an administration flow, with `POST /flow/execute`, and gives it every value at the start: the IT Agent's agent type and organization unit, the agent's name, a description that names the ticket, the model provider, and `validUntil` five minutes ahead (`RESOLVER_LIFESPAN_SECONDS`). The flow creates the agent with client credentials only and a secret of its own, owned by the IT service, and returns the secret once.
 3. The resolver signs in with its own secret for the IT API and gets a token with no permissions. The IT server lets that token read and update only the ticket it onboarded the agent for.
 4. The resolver decides on its own whether it can resolve the ticket: with Gemini, or with a few rules when there is no key. It reports that it is working on the ticket, then the result.
 5. When the lifespan ends, Choreo Identity & Access Management reports the agent `EXPIRED` and refuses it tokens. The IT server checks both and logs them, and once the agent is reported `EXPIRED`, the ticket shows the resolver as Expired. A resolver that stops before it reports a result leaves the ticket to the IT team.
@@ -207,6 +207,7 @@ All settings live in `.env`; see `.env.example`.
 | `IT_SERVICE_CLIENT_ID`, `IT_SERVICE_CLIENT_SECRET` | empty | The IT service's application, which onboards resolver agents. Empty: no resolvers |
 | `RESOLVER_LIFESPAN_SECONDS` | `300` | How long each resolver agent lives, from 30 seconds to a day |
 | `AGENT_ADMIN_SCOPES` | `org` | The permission the IT service asks for, on the identity server's own resource server |
+| `RESOLVER_FLOW_HANDLE` | `it-ticket-resolver-onboarding` | The handle of the administration flow the IT service runs to onboard each resolver agent |
 | `GEMINI_API_KEY` | empty | Gemini key for both agents and the resolvers. Empty: keyword router, and rules for the resolvers |
 | `GEMINI_MODEL` | `gemini-3.8-flash` | Gemini model |
 | `PORTAL_PORT`, `LOG_CONSOLE_PORT` | `3000`, `3100` | Ports on your machine |

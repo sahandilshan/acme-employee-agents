@@ -3,8 +3,11 @@
 // hands it the ticket:
 //
 //   1. The IT service signs in with its own application, whose role grants the organization permission
-//      (org) on the identity server's own resource server, and registers the agent with POST /agents:
-//      client credentials only, its own secret, and a validUntil.
+//      (org) on the identity server's own resource server, and runs the IT Ticket Resolver Onboarding
+//      flow (RESOLVER_FLOW_HANDLE), an administration flow, with POST /flow/execute. It gives the flow
+//      every value at the start: agent type, organization unit, name, description, model provider and
+//      the lifespan end (validUntil). The flow creates the agent with client credentials only, owned
+//      by the IT service, and returns its secret once.
 //   2. The new agent signs in with that secret, reads its ticket and reports through the IT server's
 //      resolver API, which lets in only the agent assigned to the ticket. It asks for a new token at
 //      every step, so the identity server decides at every step whether it may still act.
@@ -19,7 +22,7 @@
 import { randomBytes } from 'node:crypto';
 import { GoogleGenAI } from '@google/genai';
 import { decodeJwt } from 'jose';
-import { iamUrl, itService, resolverLifespanSeconds, agentAdminScopes, agents, resources } from '../lib/config.js';
+import { iamUrl, itService, resolverLifespanSeconds, agentAdminScopes, resolverFlowHandle, agents, resources } from '../lib/config.js';
 import { createClient } from '../lib/iam.js';
 import { createLogger } from '../lib/log.js';
 import { describe, scopes } from '../lib/tokens.js';
@@ -34,8 +37,14 @@ class AdminError extends Error {
     const text = body?.description?.defaultValue ?? body?.message?.defaultValue ?? body?.message ?? `HTTP ${status}`;
     super(body?.code ? `${body.code}: ${text}` : text);
     this.status = status;
+    this.code = body?.code;
   }
 }
+
+// The flow error for attributes, such as the name, that already belong to another agent, and the
+// error for a flow ID that no longer exists.
+const ALREADY_EXISTS = 'FET-1007';
+const FLOW_NOT_FOUND = 'FLM-1003';
 
 export function createResolvers({ log, selfUrl }) {
   const rlog = createLogger('it-resolver');
@@ -48,7 +57,8 @@ export function createResolvers({ log, selfUrl }) {
   const gemini = process.env.GEMINI_API_KEY ? new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY }) : null;
   const model = process.env.GEMINI_MODEL || 'gemini-3.8-flash';
   let own = null; // the IT service's token: { token, exp, sub }
-  let template = null; // where resolvers go: the IT Agent's type, organization unit and project
+  let template = null; // where resolvers go: the IT Agent's agent type and organization unit
+  let flow = null; // the onboarding flow: { id, name }
   let cleaned = Promise.resolve(); // the startup clean-up: onboarding waits for it, so names are free again
 
   // The IT service's own token, for the agents API.
@@ -74,12 +84,50 @@ export function createResolvers({ log, selfUrl }) {
     return out;
   }
 
-  // Resolvers sit next to the IT Agent: same agent type, organization unit and project.
+  // Resolvers sit next to the IT Agent: same agent type and organization unit.
   async function placement(trace) {
     if (template) return template;
     const itAgent = await agentsApi('GET', `/agents/${encodeURIComponent(agents.it)}`, null, trace);
-    template = { type: itAgent.type || 'default', ouId: itAgent.ouId, projectId: itAgent.projectId };
+    template = { type: itAgent.type || 'default', ouId: itAgent.ouId };
     return template;
+  }
+
+  // The onboarding flow, found by its handle among the organization's administration flows.
+  async function onboardingFlow(trace) {
+    if (flow) return flow;
+    for (let offset = 0; ; offset += 100) {
+      const page = await agentsApi('GET', `/flows?flowType=ADMINISTRATION&limit=100&offset=${offset}`, null, trace);
+      const found = (page?.flows ?? []).find((f) => f.handle === resolverFlowHandle);
+      if (found) {
+        flow = { id: found.id, name: found.name ?? resolverFlowHandle };
+        return flow;
+      }
+      if (!page?.flows?.length || offset + page.flows.length >= (page.totalResults ?? 0)) break;
+    }
+    throw new Error(`no administration flow has the handle ${resolverFlowHandle}`);
+  }
+
+  // Runs the onboarding flow with every value at the start, and returns what it created and the flow's
+  // name. It finishes in one step, or stops: a flow that pauses to ask for something (a value the sample
+  // didn't give) counts as a failure too. A flow deleted and created again while the IT server ran has
+  // a new ID, so a flow that isn't found is looked up again once.
+  async function runFlow(inputs, trace, retry = true) {
+    const current = await onboardingFlow(trace);
+    let step;
+    try {
+      step = await agentsApi('POST', '/flow/execute', { flowId: current.id, verbose: true, inputs }, trace);
+    } catch (err) {
+      if (!retry || err.code !== FLOW_NOT_FOUND) throw err;
+      if (flow === current) flow = null;
+      return runFlow(inputs, trace, false);
+    }
+    const data = step?.data?.additionalData ?? {};
+    if (step?.flowStatus === 'COMPLETE') return { created: data, flowName: current.name };
+    // A step after provisioning that stops the flow would leave an agent nobody can sign in as.
+    if (data.agentId) await agentsApi('DELETE', `/agents/${encodeURIComponent(data.agentId)}`, null, trace).catch(() => {});
+    if (step?.flowStatus === 'ERROR') throw new AdminError(null, step.error ?? { message: `the ${resolverFlowHandle} flow stopped with an error` });
+    const asks = (step?.data?.inputs ?? []).map((i) => i.identifier).join(', ');
+    throw new Error(`the ${resolverFlowHandle} flow stopped${asks ? ` to ask for ${asks}` : ''}`);
   }
 
   // The lifespan end, at whole seconds in UTC as the identity server stores it.
@@ -89,30 +137,31 @@ export function createResolvers({ log, selfUrl }) {
     await cleaned;
     const where = await placement(trace);
     const validUntil = lifespanEnd();
-    const body = (name) => ({
-      type: where.type,
+    const inputs = (name) => ({
+      agentType: where.type,
       ...(where.ouId ? { ouId: where.ouId } : {}),
-      ...(where.projectId ? { projectId: where.projectId } : {}),
+      name,
       description: `Works on ${ticket.id} for ${ticket.personName}. Onboarded by the IT service.`,
-      attributes: { name },
+      modelProvider: gemini ? 'gemini' : 'custom', // without a Gemini key it decides with rules
       validUntil,
-      inboundAuthConfig: [{ type: 'oauth2', config: { grantTypes: ['client_credentials'], tokenEndpointAuthMethod: 'client_secret_basic' } }],
     });
     // Names are unique in the organization, and ticket numbers start again after a reset.
-    let created;
+    let name = `${NAME_PREFIX} for ${ticket.id}`;
+    let run;
     try {
-      created = await agentsApi('POST', '/agents', body(`${NAME_PREFIX} for ${ticket.id}`), trace);
+      run = await runFlow(inputs(name), trace);
     } catch (err) {
-      if (err.status !== 409) throw err;
-      created = await agentsApi('POST', '/agents', body(`${NAME_PREFIX} for ${ticket.id} (${randomBytes(2).toString('hex')})`), trace);
+      if (err.code !== ALREADY_EXISTS) throw err;
+      name = `${NAME_PREFIX} for ${ticket.id} (${randomBytes(2).toString('hex')})`;
+      run = await runFlow(inputs(name), trace);
     }
-    const oauth = created.inboundAuthConfig?.find((c) => c.type === 'oauth2')?.config ?? {};
-    if (!oauth.clientId || !oauth.clientSecret) {
+    const { created, flowName } = run;
+    if (!created.agentId || !created.clientId || !created.clientSecret) {
       // Nothing could sign in as it, so it shouldn't stay behind.
-      await agentsApi('DELETE', `/agents/${encodeURIComponent(created.id)}`, null, trace).catch(() => {});
-      throw new Error('the identity server returned no client credentials for the new agent');
+      if (created.agentId) await agentsApi('DELETE', `/agents/${encodeURIComponent(created.agentId)}`, null, trace).catch(() => {});
+      throw new Error(`the ${resolverFlowHandle} flow returned no client credentials for the new agent`);
     }
-    return { id: created.id, name: created.attributes?.name ?? `${NAME_PREFIX} for ${ticket.id}`, validUntil: created.validUntil ?? validUntil, clientId: oauth.clientId, clientSecret: oauth.clientSecret };
+    return { id: created.agentId, name, validUntil, flowName, clientId: created.clientId, clientSecret: created.clientSecret };
   }
 
   // Onboards a resolver for a new ticket and starts it. Resolves once the agent exists (or failed), so
@@ -128,7 +177,7 @@ export function createResolvers({ log, selfUrl }) {
       return null;
     }
     const names = { [agent.id]: { name: agent.name, cls: 'resolver' }, [own.sub]: { name: 'IT service', cls: 'other' } };
-    log({ trace, kind: 'AGENT', decision: 'INFO', target: 'onboard', mode: 'own', sub: own.sub, agent: agent.id, names, detail: `${agent.name}, lifespan ends ${agent.validUntil}` });
+    log({ trace, kind: 'AGENT', decision: 'INFO', target: 'onboard', mode: 'own', sub: own.sub, agent: agent.id, names, flow: agent.flowName, detail: `${agent.name} through the ${agent.flowName} flow, lifespan ends ${agent.validUntil}` });
     it.assignResolver(ticket, { agentId: agent.id, name: agent.name, validUntil: agent.validUntil });
     work(agent, ticket, trace, names);
     const wait = Math.max(0, Date.parse(agent.validUntil) - Date.now()) + 5000;

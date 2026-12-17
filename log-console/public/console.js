@@ -74,7 +74,7 @@ function sentence(e) {
     }
     case 'AGENT': {
       const name = AGENTS[e.agent]?.name ?? 'an agent';
-      if (t === 'onboard') return ok ? `Onboarded ${name}` : 'Could not onboard a resolver agent';
+      if (t === 'onboard') return ok ? `Onboarded ${name}${e.flow ? ` through the ${e.flow} flow` : ''}` : 'Could not onboard a resolver agent';
       if (t === 'lifespan') return ok ? (e.phase === 'EXPIRED' ? `${name} has expired` : `Checked ${name}'s lifespan: ${e.phase ?? 'unknown'}`) : `Could not read ${name}`;
       if (t === 'delete') return `Deleted ${name}`;
       if (t === 'clean up') return 'Could not clean up expired resolvers';
