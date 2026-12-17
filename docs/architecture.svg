@@ -1,0 +1,174 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1310 720" width="1310" height="720" role="img" aria-labelledby="title desc">
+<title id="title">How the Acme services talk</title>
+<desc id="desc">People use the portal and the log console, and sign in at the identity server's runtime. The portal forwards to the HR server, the IT server and the HR agent. The HR agent calls the HR server's MCP endpoint and hands tasks to the IT agent, which calls the IT server's MCP endpoint. Inside the IT server, the IT service runs the onboarding flow at the runtime to create one resolver agent per ticket. Every service gets tokens and keys from the runtime and sends its decisions to the log console. The console in the cloud deploys apps, agents, roles and flows to the runtime. The agents and resolvers call Gemini.</desc>
+<style>
+svg{--bg:#ffffff;--surface:#ffffff;--ink:#18202b;--slate:#5b6573;--line:#c6ccc4;--person:#2459c4;--person-wash:#e6eefd;--hr:#7a4fd8;--hr-wash:#efe9fb;--it:#b45309;--it-wash:#fbf0dc;--res:#0f766e;--res-wash:#dff3f1;--cloud:#1d3b5c;--cloud-wash:#eaf0f6}
+@media (prefers-color-scheme:dark){svg{--bg:#0f1513;--surface:#18211e;--ink:#e8ece9;--slate:#a3acb8;--line:#3a4842;--person:#86a9ff;--person-wash:#17233d;--hr:#b49bff;--hr-wash:#251c3d;--it:#f0a35b;--it-wash:#33230f;--res:#5fd4c8;--res-wash:#10302d;--cloud:#9fc2e8;--cloud-wash:#16202c}}
+text{font-family:system-ui,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;fill:var(--ink)}
+.bg{fill:var(--bg)}
+.h{font-size:15px;font-weight:700}.t{font-size:13px}.s{font-size:12px;fill:var(--slate)}.lb{font-size:12px;font-weight:600}
+.edge{fill:none;stroke:var(--line);stroke-width:1.5;stroke-dasharray:6 5}
+.box{fill:var(--surface);stroke:var(--line);stroke-width:1.5}
+.b-per{fill:var(--person-wash);stroke:var(--person)}.b-hr{fill:var(--hr-wash);stroke:var(--hr)}.b-it{fill:var(--it-wash);stroke:var(--it)}
+.b-res{fill:var(--res-wash);stroke:var(--res)}.b-cl{fill:var(--cloud-wash);stroke:var(--cloud)}.b-cl2{fill:var(--surface);stroke:var(--cloud)}
+.a{fill:none;stroke:var(--ink);stroke-width:1.6}.a-per{stroke:var(--person)}.a-hr{stroke:var(--hr)}.a-it{stroke:var(--it)}.a-res{stroke:var(--res)}.a-cl{stroke:var(--cloud)}
+.dash{stroke-dasharray:4 4;stroke:var(--slate)}
+.m-ink{fill:var(--ink)}.m-per{fill:var(--person)}.m-hr{fill:var(--hr)}.m-it{fill:var(--it)}.m-res{fill:var(--res)}.m-cl{fill:var(--cloud)}.m-sl{fill:var(--slate)}
+.c-per{fill:var(--person)}.c-hr{fill:var(--hr)}.c-it{fill:var(--it)}.c-res{fill:var(--res)}.c-cl{fill:var(--cloud)}
+</style>
+<rect class="bg" x="0" y="0" width="1310" height="720" rx="12"/>
+<defs>
+<marker id="ai" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="m-ink"/></marker>
+<marker id="ap" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="m-per"/></marker>
+<marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="m-hr"/></marker>
+<marker id="at" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="m-it"/></marker>
+<marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="m-res"/></marker>
+<marker id="ac" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="m-cl"/></marker>
+<marker id="as" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="m-sl"/></marker>
+</defs>
+
+<rect x="1056" y="60" width="238" height="530" rx="16" class="edge" style="stroke:var(--cloud)"/>
+<text x="1072" y="84" class="h">Choreo Identity &amp;</text>
+<text x="1072" y="102" class="h">Access Management</text>
+
+<!-- people -->
+<rect x="16" y="290" width="136" height="140" rx="12" class="box b-per"/>
+<text x="84" y="320" class="h" text-anchor="middle">People</text>
+<text x="84" y="342" class="t" text-anchor="middle">Maya, Arjun, Leo</text>
+<text x="84" y="360" class="s" text-anchor="middle">in a browser</text>
+<text x="84" y="392" class="s" text-anchor="middle">Leo may use the</text>
+<text x="84" y="408" class="s" text-anchor="middle">portal, not the agent</text>
+
+<!-- portal -->
+<rect x="236" y="300" width="164" height="110" rx="12" class="box"/>
+<text x="318" y="327" class="h" text-anchor="middle">Portal</text>
+<text x="318" y="352" class="s" text-anchor="middle">pages and sign-in;</text>
+<text x="318" y="368" class="s" text-anchor="middle">forwards /hr/api, /it/api</text>
+<text x="318" y="384" class="s" text-anchor="middle">and /agent</text>
+
+<!-- HR agent -->
+<rect x="470" y="130" width="180" height="110" rx="12" class="box b-hr"/>
+<text x="560" y="157" class="h" text-anchor="middle">HR agent</text>
+<text x="560" y="178" class="s" text-anchor="middle">answers, books leave,</text>
+<text x="560" y="194" class="s" text-anchor="middle">hands IT work over</text>
+<text x="560" y="222" class="lb c-hr" text-anchor="middle">model: Gemini</text>
+
+<!-- IT agent -->
+<rect x="740" y="130" width="180" height="110" rx="12" class="box b-it"/>
+<text x="830" y="157" class="h" text-anchor="middle">IT agent</text>
+<text x="830" y="178" class="s" text-anchor="middle">status, help articles,</text>
+<text x="830" y="194" class="s" text-anchor="middle">tickets for a person</text>
+<text x="830" y="222" class="lb c-it" text-anchor="middle">model: Gemini</text>
+
+<!-- HR server -->
+<rect x="470" y="300" width="180" height="110" rx="12" class="box"/>
+<text x="560" y="327" class="h" text-anchor="middle">HR server</text>
+<text x="560" y="348" class="s" text-anchor="middle">REST /api for people</text>
+<text x="560" y="364" class="s" text-anchor="middle">MCP /mcp for agents</text>
+<text x="560" y="390" class="s" text-anchor="middle">leave, in memory</text>
+
+<!-- IT server -->
+<rect x="740" y="300" width="180" height="250" rx="12" class="box"/>
+<text x="830" y="327" class="h" text-anchor="middle">IT server</text>
+<text x="830" y="348" class="s" text-anchor="middle">REST /api, MCP /mcp,</text>
+<text x="830" y="364" class="s" text-anchor="middle">/resolver; tickets in memory</text>
+<rect x="754" y="384" width="152" height="58" rx="9" class="box b-cl2"/>
+<text x="830" y="407" class="lb" text-anchor="middle">IT service</text>
+<text x="830" y="425" class="s" text-anchor="middle">own app, org permission</text>
+<rect x="754" y="462" width="152" height="74" rx="9" class="box b-res"/>
+<text x="830" y="484" class="lb c-res" text-anchor="middle">Resolver agents</text>
+<text x="830" y="501" class="s" text-anchor="middle">one per ticket, 5 minutes,</text>
+<text x="830" y="517" class="s" text-anchor="middle">no permissions; Gemini</text>
+<path d="M830,442 L830,460" class="a a-res" marker-end="url(#ar)"/>
+
+<!-- log console -->
+<rect x="236" y="604" width="684" height="72" rx="12" class="box"/>
+<text x="256" y="631" class="h">Log console</text>
+<text x="256" y="655" class="s">Every service, the agents included, sends one line per allow or refuse decision, under one trace ID across services.</text>
+
+<!-- cloud: console and runtime -->
+<rect x="1074" y="116" width="202" height="160" rx="12" class="box b-cl2"/>
+<text x="1175" y="142" class="h" text-anchor="middle">Console</text>
+<text x="1175" y="158" class="s" text-anchor="middle">control plane</text>
+<text x="1088" y="182" class="s">Apps, agents, roles,</text>
+<text x="1088" y="198" class="s">resource servers, users</text>
+<text x="1088" y="214" class="s">and flows:</text>
+<text x="1088" y="232" class="s">shared sign-in, IT Ticket</text>
+<text x="1088" y="248" class="s">Resolver Onboarding</text>
+<path d="M1175,276 L1175,306" class="a a-cl" marker-end="url(#ac)"/>
+<text x="1167" y="296" class="lb c-cl" text-anchor="end">deploy</text>
+
+<rect x="1074" y="310" width="202" height="264" rx="12" class="box b-cl"/>
+<text x="1175" y="336" class="h" text-anchor="middle">Runtime</text>
+<text x="1175" y="352" class="s" text-anchor="middle">data plane</text>
+<text x="1088" y="378" class="lb">/oauth2/authorize</text>
+<text x="1088" y="394" class="s">sign-in, consent</text>
+<text x="1088" y="418" class="lb">/oauth2/token</text>
+<text x="1088" y="434" class="s">client credentials, auth</text>
+<text x="1088" y="450" class="s">code, token exchange</text>
+<text x="1088" y="474" class="lb">/oauth2/jwks</text>
+<text x="1088" y="490" class="s">keys every server checks</text>
+<text x="1088" y="514" class="lb">/flow/execute, /agents</text>
+<text x="1088" y="530" class="s">find the flow; onboard,</text>
+<text x="1088" y="546" class="s">read, delete resolvers</text>
+
+<!-- Gemini -->
+<rect x="1074" y="616" width="202" height="64" rx="12" class="box"/>
+<text x="1175" y="642" class="h" text-anchor="middle">Gemini API</text>
+<text x="1175" y="662" class="s" text-anchor="middle">optional; rules without a key</text>
+
+<!-- people -> portal -->
+<path d="M152,360 L234,360" class="a a-per" marker-end="url(#ap)"/>
+<text x="176" y="352" class="lb c-per" text-anchor="middle">calls</text>
+<!-- people -> sign-in at runtime -->
+<path d="M84,290 L84,30 L1040,30 L1040,360 L1072,360" class="a a-per" marker-end="url(#ap)"/>
+<text x="560" y="22" class="lb c-per" text-anchor="middle">sign-in and consent in the browser: the portal's and the HR agent's approval pop-up</text>
+<!-- people -> log console -->
+<path d="M84,430 L84,640 L234,640" class="a dash" marker-end="url(#as)"/>
+<text x="96" y="628" class="s">watch</text>
+
+<!-- portal -> HR agent -->
+<path d="M360,300 L360,185 L468,185" class="a a-hr" marker-end="url(#ah)"/>
+<text x="414" y="177" class="lb c-hr" text-anchor="middle">chat</text>
+<text x="414" y="201" class="s" text-anchor="middle">agent:access</text>
+<!-- portal -> HR server REST -->
+<path d="M400,345 L468,345" class="a a-per" marker-end="url(#ap)"/>
+<text x="434" y="337" class="lb c-per" text-anchor="middle">REST</text>
+<!-- portal -> IT server REST -->
+<path d="M300,410 L300,450 L695,450 L695,500 L738,500" class="a a-per" marker-end="url(#ap)"/>
+<text x="560" y="442" class="lb c-per" text-anchor="middle">REST, the person's IT token</text>
+
+<!-- HR agent -> HR server MCP -->
+<path d="M560,240 L560,298" class="a a-hr" marker-end="url(#ah)"/>
+<text x="570" y="264" class="lb c-hr">MCP: own token,</text>
+<text x="570" y="279" class="lb c-hr">or the person's</text>
+<!-- HR agent -> IT agent -->
+<path d="M650,185 L738,185" class="a a-hr" marker-end="url(#ah)"/>
+<text x="694" y="177" class="lb c-hr" text-anchor="middle">tasks</text>
+<text x="695" y="201" class="s" text-anchor="middle">two tokens</text>
+<!-- IT agent -> IT server MCP -->
+<path d="M830,240 L830,298" class="a a-it" marker-end="url(#at)"/>
+<text x="840" y="264" class="lb c-it">MCP: own token,</text>
+<text x="840" y="279" class="lb c-it">or exchanged</text>
+
+<!-- IT service -> onboarding flow -->
+<path d="M906,413 L1072,413" class="a a-res" marker-end="url(#ar)"/>
+<text x="995" y="405" class="lb c-res" text-anchor="middle">onboarding flow</text>
+<text x="995" y="429" class="s" text-anchor="middle">org token</text>
+<!-- every service -> tokens and keys -->
+<path d="M920,505 L1072,505" class="a a-cl" marker-end="url(#ac)"/>
+<text x="995" y="497" class="lb c-cl" text-anchor="middle">tokens, keys</text>
+<text x="995" y="521" class="s" text-anchor="middle">every service</text>
+<!-- models -->
+<path d="M920,535 L1000,535 L1000,648 L1072,648" class="a dash" marker-end="url(#as)"/>
+<text x="1010" y="600" class="s">model calls,</text>
+<text x="1010" y="615" class="s">agents too</text>
+
+<!-- logs -->
+<path d="M560,410 L560,436" class="a dash"/>
+<path d="M560,464 L560,602" class="a dash" marker-end="url(#as)"/>
+<path d="M830,550 L830,602" class="a dash" marker-end="url(#as)"/>
+<path d="M360,410 L360,436" class="a dash"/>
+<path d="M360,464 L360,602" class="a dash" marker-end="url(#as)"/>
+<text x="370" y="540" class="s">decisions</text>
+</svg>

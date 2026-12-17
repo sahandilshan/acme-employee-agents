@@ -82,24 +82,9 @@ This rebuilds anything you changed and puts the sample back to how it started: t
 
 ## How it works
 
-```
-             portal tokens (one per server)
-  Browser ─────────────────────────────────────►  HR server REST    IT server REST
-     │
-     │ chat token (agent:access)
-     ▼
-  HR agent ──── own token (hr.calendar) ───────►  HR MCP server
-     │     ──── Maya's token, act=HR agent ────►  HR MCP server
-     │
-     │ own token (it-agent:invoke) + Maya's IT token
-     ▼
-  IT agent ──── own token (it.status, it.kb) ──►  IT MCP server
-           ──── exchanged token,  ─────────────►  IT MCP server
-                act=IT agent > HR agent
+![How the services talk: people use the portal and the log console and sign in at Choreo Identity & Access Management; the portal forwards to the HR server, the IT server and the HR agent; the HR agent calls the HR MCP server and hands tasks to the IT agent, which calls the IT MCP server; the IT service runs the onboarding flow for every ticket; every service gets tokens and keys from the identity server and sends its decisions to the log console](docs/architecture.svg)
 
-  IT server ─── own token (org) ───────────────►  agent onboarding flow: a resolver per ticket
-  Resolver ──── own token, no permissions ─────►  IT server, its own ticket only
-```
+People work in the portal, which forwards each call with the person's token for that server. Agents call the MCP servers with their own token or a person's: the HR agent with the person's token after they approve it, the IT agent with a token it exchanges, which names both agents. For every new ticket, the IT service runs the IT Ticket Resolver Onboarding flow, and the resolver it creates calls the IT server with its own token, for its own ticket only. Dashed lines carry no identity: log lines and model calls.
 
 ### Who may call what
 
