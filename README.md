@@ -47,13 +47,13 @@ Sign in as Maya, open the log console in a second window, and ask the HR agent e
 1. **"Which days are holidays in March?"** The HR agent answers with its own identity: company holidays are not personal data, so it needs nothing from Maya.
 2. **"Book March 10 to 14 as annual leave."** The agent needs Maya's approval first. It sends her to Choreo Identity & Access Management, which shows her a consent screen listing only the permissions her role holds. After she approves, the agent plans the leave, then requests it. The Leave page shows the request as filed by the HR agent for Maya.
 3. **"Is the VPN down?"** The HR agent asks the IT agent. Both act on their own: service status is not personal.
-4. **"My VPN keeps dropping. Raise a ticket for me."** After Maya approves IT tickets, the HR agent sends the IT agent its own token plus Maya's. The IT agent exchanges Maya's token for one that names both agents and carries only the permission it needs, then opens the ticket. The ticket shows the full chain: IT agent, through the HR agent, for Maya.
+4. **"My VPN keeps dropping. Raise a ticket for me."** After Maya approves IT tickets, the HR agent sends the IT agent its own token plus Maya's. The IT agent exchanges Maya's token for one that names both agents and carries only the permission it needs, then opens the ticket. The ticket shows the full chain: IT agent via the HR agent, for Maya.
 
 Then sign out and sign in as Arjun: ask **"What is pending for me?"** and **"Approve LV-2103"**. Then try Leo: the HR Agent's panel tells him it isn't part of his role, and the log console shows the refusal.
 
 To show two people side by side, for example Maya asking for leave and Arjun approving it, sign in the second person in a private window or another browser profile. Tabs of one browser window share one sign-in session, so a second sign-in there stops and offers to sign the first person out.
 
-Under each agent reply, the chain of hands shows who did each step and for whom. Click the trace ID under a reply to open that request in the log console.
+Under each agent reply, the chain of hands shows who did each step and for whom; a refused step shows **Blocked** and the reason. Drag the panel's edge to widen it, or collapse it to the side. Click **View in log** under a reply to open that request in the log console.
 
 The Agents page shows what each agent does on its own and what you approved it to do for you, lets you remove those approvals, and lists the leave requests, decisions and tickets the agents made for you, each with its chain.
 

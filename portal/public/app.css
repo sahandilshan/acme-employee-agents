@@ -28,7 +28,7 @@
 
   --radius-s: 6px;
   --radius-m: 10px;
-  --dock: 420px;
+  --dock: clamp(360px, 42vw, 60vw); /* app.js sets the width the person chose */
   --font: 'Figtree', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
 
@@ -88,25 +88,36 @@ p { margin: 0; }
 .chain { display: inline-flex; align-items: stretch; vertical-align: middle; font-size: 12.5px; font-weight: 650; line-height: 1; white-space: nowrap; }
 .chain .hand {
   display: inline-flex; align-items: center; gap: 6px;
-  padding: 5px 12px 5px 9px; color: #fff;
+  padding: 5px 12px 5px 9px; color: #fff; border-radius: 4px 0 0 4px;
   clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 50%, calc(100% - 7px) 100%, 0 100%);
   margin-right: -3px;
 }
-.chain .hand:first-child { border-radius: 4px 0 0 4px; }
-.chain .hand + .hand { padding-left: 13px; clip-path: polygon(0 0, calc(100% - 7px) 0, 100% 50%, calc(100% - 7px) 100%, 0 100%, 7px 50%); }
+/* "IT Agent via HR Agent": only the last agent points at whom they act for. An arrow between two
+   agents would read as the first handing the work to the second. */
+.chain .hand:has(+ .via) { clip-path: none; border-radius: 4px; padding-right: 9px; margin-right: 0; }
+.chain .via { align-self: center; margin: 0 6px; font-weight: 500; color: var(--slate); }
 .chain .hand.hr { background: var(--hr); }
 .chain .hand.it { background: var(--it); }
+/* An actor the portal has no name for. */
+.chain .hand.other { background: var(--slate); }
 .chain .for {
   display: inline-flex; align-items: center; gap: 4px; margin-left: 6px;
   padding: 3px 9px; border-radius: 999px; border: 1.5px solid var(--person); color: var(--person); background: var(--person-wash);
 }
 .chain .for .word { font-weight: 500; color: var(--slate); }
 .chain .own { margin-left: 6px; align-self: center; color: var(--slate); font-weight: 500; }
+/* Outside the landing page, "on its own" is a pill as heavy as "for Maya": acting alone is as much
+   a fact as acting for someone. */
+.chain:not(.big) .own {
+  display: inline-flex; align-items: center; align-self: stretch;
+  padding: 3px 9px; border-radius: 999px; border: 1.5px solid var(--slate); color: var(--ink); background: var(--surface); font-weight: 650;
+}
 .chain .alone { padding: 3px 9px; border-radius: 999px; border: 1.5px solid var(--person); color: var(--person); background: var(--person-wash); }
-.chain.big { font-size: 20px; }
-.chain.big .hand { padding: 10px 22px 10px 16px; margin-right: -5px; clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 0 100%); }
-.chain.big .hand:first-child { border-radius: 6px 0 0 6px; }
-.chain.big .hand + .hand { padding-left: 24px; clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 0 100%, 12px 50%); }
+/* "via" makes the three-hand chain wider; on a narrow landing column it wraps instead of overflowing. */
+.chain.big { font-size: 20px; flex-wrap: wrap; row-gap: 8px; }
+.chain.big .hand { padding: 10px 22px 10px 16px; margin-right: -5px; border-radius: 6px 0 0 6px; clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 0 100%); }
+.chain.big .hand:has(+ .via) { clip-path: none; border-radius: 6px; padding-right: 16px; margin-right: 0; }
+.chain.big .via { margin: 0 12px; font-size: 16px; }
 .chain.big .for { margin-left: 12px; padding: 7px 16px; border-width: 2px; }
 .chain.big .own { margin-left: 12px; font-size: 16px; }
 
@@ -129,7 +140,13 @@ p { margin: 0; }
 
 /* --- Shell -------------------------------------------------------------------------------- */
 
-.shell { display: grid; grid-template-columns: minmax(0, 1fr) var(--dock); grid-template-rows: 60px minmax(0, 1fr); height: 100vh; }
+.shell { display: grid; grid-template-columns: minmax(0, 1fr) 0 var(--dock); grid-template-rows: 60px minmax(0, 1fr); height: 100vh; }
+/* Page, separator and panel keep their own columns, also while the separator is hidden. */
+.shell > main { grid-area: 2 / 1; }
+.shell > .resizer { grid-area: 2 / 2; }
+.shell > .dock { grid-area: 2 / 3; }
+.shell.dock-collapsed { grid-template-columns: minmax(0, 1fr) 0 56px; }
+.shell.resizing { cursor: col-resize; user-select: none; -webkit-user-select: none; }
 .topbar {
   grid-column: 1 / -1; display: flex; align-items: center; gap: 28px;
   padding: 0 20px; border-bottom: 1px solid var(--line); background: var(--surface);
@@ -145,8 +162,9 @@ p { margin: 0; }
 .topbar .me { margin-left: auto; display: flex; align-items: center; gap: 12px; }
 .topbar .me .name { font-weight: 650; line-height: 1.2; text-align: right; }
 .topbar .me .role { font-size: 12.5px; color: var(--slate); }
-.dock-toggle { display: none; }
+.dock-toggle { position: relative; }
 .dock-toggle img { width: 18px; height: 18px; }
+.dock-toggle[aria-expanded='true'] { background: var(--hr-wash); border-color: var(--hr); }
 
 main { overflow-y: auto; padding: 32px clamp(20px, 4vw, 48px) 64px; }
 .page { max-width: 880px; display: grid; gap: 36px; }
@@ -186,8 +204,25 @@ section.block { display: grid; gap: 14px; }
 .item .meta { font-size: 13.5px; color: var(--slate); }
 .item .who-did { display: grid; gap: 6px; }
 .item .by { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 13px; color: var(--slate); }
+/* In a narrow column a long chain ("IT Agent via HR Agent, for Maya") wraps instead of running into the next one. */
+.item .chain { flex-wrap: wrap; row-gap: 4px; }
 .item .end { display: flex; gap: 8px; align-items: center; justify-content: flex-end; }
 .empty { padding: 18px 0; color: var(--slate); border-bottom: 1px solid var(--line); }
+
+/* A row that just appeared or changed: a person-blue wash that fades, behind the row and a little wider
+   than it, and an accent. The script removes both after a few seconds. */
+.item.fresh { position: relative; isolation: isolate; }
+.item.fresh::before {
+  content: ''; position: absolute; inset: 0 -12px; z-index: -1;
+  border-left: 3px solid var(--person);
+  animation: fresh-wash 2.5s ease-in forwards;
+}
+@keyframes fresh-wash { from { background-color: var(--person-wash); } to { background-color: transparent; } }
+/* The shared reduced-motion rule matches elements, not ::before, so stop the fade here and keep the wash
+   still until the script removes it. */
+@media (prefers-reduced-motion: reduce) {
+  .item.fresh::before { animation: none; background-color: var(--person-wash); }
+}
 
 .status { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 650; text-transform: capitalize; white-space: nowrap; }
 .status::before { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--mist); }
@@ -203,7 +238,7 @@ section.block { display: grid; gap: 14px; }
 .services .item { grid-template-columns: minmax(0, 0.9fr) minmax(0, 2fr) auto; }
 
 /* Agents: one card per agent, then everything done for the person. */
-.agents { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 16px; }
+.agents { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(290px, 100%), 1fr)); gap: 16px; }
 .agent-card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-m); padding: 20px; display: grid; gap: 18px; align-content: start; }
 .agent-card.hr { box-shadow: inset 0 3px 0 var(--hr); }
 .agent-card.it { box-shadow: inset 0 3px 0 var(--it); }
@@ -218,21 +253,77 @@ section.block { display: grid; gap: 14px; }
 details.updates summary { cursor: pointer; font-size: 13px; color: var(--slate); }
 details.updates ol { margin: 8px 0 0; padding-left: 18px; font-size: 13.5px; color: var(--slate); }
 
-.toast { position: fixed; left: 20px; bottom: 20px; background: var(--ink); color: #fff; padding: 10px 16px; border-radius: var(--radius-s); font-weight: 600; z-index: 20; }
+/* The page lays itself out by the room main has, not by the window: beside a wide HR Agent panel, main
+   can be as narrow as a phone. With under about 600px of content (what a 640px window leaves), rows,
+   form fields and the agent cards' lists stack. */
+main { container: main / inline-size; }
+@container main (max-width: 600px) {
+  .form .row, .form .row.two, .item, .services .item, .item.activity { grid-template-columns: minmax(0, 1fr); }
+  .agent-card dl { grid-template-columns: minmax(0, 1fr); }
+  .item .end { justify-content: flex-start; }
+}
+
+/* The live region sits at the top: placed after #app, which fills the screen, it would add a pixel of scroll. */
+#status { top: 0; }
+
+/* Bottom right, near the HR Agent panel but above its message box. It never takes a click. */
+.toast {
+  position: fixed; right: 20px; bottom: 84px; z-index: 20; max-width: min(360px, calc(100vw - 40px));
+  background: var(--ink); color: #fff; padding: 10px 16px; border-radius: var(--radius-s); font-weight: 600;
+  box-shadow: 0 6px 20px rgb(24 32 43 / 0.18); pointer-events: none;
+}
 
 /* --- The HR agent dock -------------------------------------------------------------------- */
 
-.dock { border-left: 1px solid var(--line); background: var(--surface); display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-height: 0; }
+.dock { border-left: 1px solid var(--line); background: var(--surface); display: grid; grid-template-rows: minmax(0, 1fr); min-height: 0; }
+.dock-panel { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; min-height: 0; }
 .dock-head { padding: 16px 18px 14px; border-bottom: 1px solid var(--line); display: grid; gap: 12px; }
 .agent-id { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto; gap: 12px; align-items: center; }
 .agent-id img { width: 40px; height: 40px; }
 .agent-id .name { font-weight: 750; font-size: 16px; line-height: 1.2; }
 .agent-id .note { font-size: 13px; color: var(--slate); }
+.dock-actions { display: flex; align-items: center; gap: 2px; }
+.icon-btn {
+  display: inline-grid; place-items: center; width: 32px; height: 32px; padding: 0;
+  border: 0; border-radius: var(--radius-s); background: transparent; color: var(--slate); cursor: pointer;
+}
+.icon-btn:hover { background: #eceee9; color: var(--ink); }
+.icon-btn svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; stroke-linejoin: round; }
+.dock-close { display: none; }
 .approvals { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px; }
-.approval-chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--line-strong); color: var(--slate); }
-.approval-chip::before { content: ''; width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid var(--mist); }
-.approval-chip.on { border-color: var(--hr); color: var(--hr); background: var(--hr-wash); }
-.approval-chip.on::before { background: var(--hr); border-color: var(--hr); }
+/* Approved reads "Leave ✓" in the person's blue; not approved reads "IT tickets · not yet" on a dashed edge. */
+.approval-chip { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 999px; border: 1px dashed var(--line-strong); color: var(--slate); font-size: 13px; white-space: nowrap; }
+.approval-chip.on { border: 1px solid var(--person); color: #1f55c7; background: var(--person-wash); font-weight: 600; }
+.approval-chip.on b { font-weight: 800; }
+
+/* Collapsed to a rail: the agent's icon expands it again. */
+.dock-rail { display: none; }
+.shell.dock-collapsed .dock-rail { display: flex; justify-content: center; padding-top: 14px; }
+.shell.dock-collapsed .dock-panel { display: none; }
+.rail-open { position: relative; display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--radius-m); background: transparent; cursor: pointer; }
+.rail-open:hover { background: var(--hr-wash); }
+.rail-open img { width: 34px; height: 34px; }
+.dock-badge { position: absolute; top: 2px; right: 2px; width: 11px; height: 11px; border-radius: 50%; background: var(--warn); box-shadow: 0 0 0 2px var(--surface); }
+.dock-toggle .dock-badge { top: -4px; right: -4px; }
+
+/* The separator: a zero-width column with a wider grab area, a grip in the middle, and the person's
+   blue while it is hovered, focused or dragged. */
+.resizer { position: relative; z-index: 5; cursor: col-resize; touch-action: none; }
+.resizer::before { content: ''; position: absolute; inset: 0 -6px 0 -3px; }
+.resizer::after { content: ''; position: absolute; top: 0; bottom: 0; left: -1px; width: 3px; transition: background-color 120ms ease; }
+.resizer .grip { position: absolute; top: 50%; left: -3px; width: 7px; height: 40px; margin-top: -20px; border-radius: 4px; border: 1px solid var(--line-strong); background: var(--surface); }
+.resizer:focus-visible { outline: none; }
+.resizer:hover::after, .resizer:focus-visible::after, .shell.resizing .resizer::after { background: var(--person); }
+.resizer:hover .grip, .resizer:focus-visible .grip, .shell.resizing .resizer .grip { border-color: var(--person); background: var(--person); }
+
+@media (max-width: 980px) {
+  .dock-collapse { display: none; }
+  .dock-close { display: inline-grid; }
+}
+@media (max-width: 640px) {
+  /* Short on room: the icon stays, the words remain for screen readers. */
+  .dock-toggle-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
 
 .messages { overflow-y: auto; padding: 18px; display: flex; flex-direction: column; gap: 16px; }
 .msg { max-width: 92%; display: grid; gap: 8px; }
@@ -242,20 +333,39 @@ details.updates ol { margin: 8px 0 0; padding-left: 18px; font-size: 13.5px; col
 .msg.notice { align-self: stretch; max-width: none; border: 1px solid #efc2b8; background: var(--deny-wash); color: #7d2416; border-radius: var(--radius-m); padding: 12px 14px; }
 .msg.info { align-self: stretch; max-width: none; border: 1px solid var(--line); background: var(--surface); border-radius: var(--radius-m); padding: 12px 14px; }
 .msg.info p, .msg.notice p { margin: 4px 0 0; }
-.msg .trace { font-size: 12.5px; color: var(--mist); }
-.msg .trace a { color: var(--slate); }
-.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; border-left: 2px solid var(--line); padding-left: 10px; }
-.steps li { display: grid; gap: 3px; font-size: 13px; }
+.msg .trace { font-size: 12px; }
+.msg .trace a { color: var(--slate); text-decoration-color: var(--line-strong); }
+.msg .trace a:hover { color: var(--ink); text-decoration-color: currentColor; }
+.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; border-left: 2px solid var(--line); padding-left: 10px; }
+.steps li { display: grid; gap: 4px; font-size: 14px; }
+.steps .chain { font-size: 14px; }
 .steps .what { color: var(--slate); }
 .steps .what b { color: var(--ink); font-weight: 650; }
-.steps .refused { color: var(--deny); }
+/* A refusal is the access rules working, not an error: neutral, with the reason beside it. A step that
+   didn't finish for another reason reads differently, on a dashed edge, so it is never taken for one. */
+.steps .marker { display: inline-block; margin-left: 4px; padding: 1px 8px; border-radius: 999px; border: 1px solid var(--line-strong); background: #eef0ec; color: var(--slate); font-size: 12px; font-weight: 650; line-height: 1.4; }
+.steps .marker.unfinished { border-style: dashed; background: transparent; }
+.steps .why { color: var(--slate); font-size: 13.5px; }
 .steps .steps { margin-top: 4px; }
-.thinking { color: var(--mist); font-style: italic; }
+.thinking { color: var(--slate); font-style: italic; }
+/* A calm ellipsis. Under reduced motion the animation stops and the three dots stay. */
+.thinking::after {
+  content: '...'; content: '...' / '';
+  display: inline-block; width: 1em; overflow: hidden; vertical-align: bottom;
+  animation: ellipsis 1.6s steps(4, jump-none) infinite;
+}
+@keyframes ellipsis { from { width: 0; } }
 
 .ask-card { border: 1.5px solid var(--hr); border-radius: var(--radius-m); padding: 14px; display: grid; gap: 10px; background: var(--hr-wash); }
 .ask-card ul { margin: 0; padding-left: 18px; font-size: 14px; }
-.ask-card .btn.primary { background: var(--hr); border-color: var(--hr); justify-self: start; }
-.ask-card .btn.primary:hover { background: #6440b8; }
+/* Approving is the allow action. Darkened a little so white text keeps a 4.5:1 contrast. */
+.ask-card .btn.primary { --approve: color-mix(in srgb, var(--allow) 85%, black); background: var(--approve); border-color: var(--approve); justify-self: start; }
+.ask-card .btn.primary:hover { --approve: color-mix(in srgb, var(--allow) 70%, black); }
+.ask-card .actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.ask-card.waiting { border-style: dashed; }
+/* Once approved, the card stays as a quiet record of what the person allowed, in the person's colour. */
+.ask-card.done { border: 1px solid var(--line); border-left: 3px solid var(--person); background: var(--surface); padding: 10px 14px; gap: 6px; }
+.ask-card.done b { color: var(--person); }
 
 .suggestions { display: flex; flex-wrap: wrap; gap: 8px; }
 .suggestions button { border: 1px solid var(--line-strong); background: var(--surface); border-radius: 999px; padding: 6px 12px; font-size: 13.5px; cursor: pointer; text-align: left; }
@@ -274,13 +384,14 @@ details.updates ol { margin: 8px 0 0; padding-left: 18px; font-size: 13.5px; col
   .welcome .about { border-left: 0; border-top: 1px solid var(--line); }
 }
 @media (max-width: 640px) {
-  .topbar { gap: 12px; padding: 0 12px; }
-  .topbar .me .name, .topbar .me .role, .topbar .brand-name { display: none; }
-  .topbar nav a { padding: 0 8px; }
-  .topbar .me { gap: 8px; }
-  .form .row, .form .row.two, .item, .services .item, .item.activity { grid-template-columns: minmax(0, 1fr); }
-  .agent-card dl { grid-template-columns: minmax(0, 1fr); }
-  .item .end { justify-content: flex-start; }
+  /* Fits a 360px screen: logo, three sections, the HR Agent icon and Sign out, with room to spare. The
+     buttons stay 36px tall for a finger. */
+  .topbar { gap: 8px; padding: 0 10px; }
+  .topbar .who, .topbar .brand-name { display: none; }
+  .topbar nav { gap: 0; }
+  .topbar nav a { padding: 0 6px; }
+  .topbar .me { gap: 6px; }
+  .topbar .btn { min-height: 36px; padding: 0 8px; }
 }
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }

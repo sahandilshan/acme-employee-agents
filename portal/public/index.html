@@ -11,7 +11,9 @@
   <link rel="stylesheet" href="/app.css">
 </head>
 <body>
-  <div id="app" aria-live="polite"></div>
+  <div id="app"></div>
+  <!-- The one live region: announce() in app.js writes here, so page re-renders stay silent. -->
+  <div id="status" class="sr-only" role="status" aria-live="polite"></div>
   <script type="module" src="/app.js"></script>
 </body>
 </html>

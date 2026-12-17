@@ -12,10 +12,10 @@ A walkthrough for showing the sample to others, in about 15 minutes. It assumes 
 
 1. **Landing page.** Point at the three ribbons. *"An agent acts as itself, for you, or through another agent for you."* Sign in as Maya.
 2. **"Which days are holidays in March?"** In the log console, point at the HR server's line: allowed, HR Agent on its own, `hr.calendar`. *"Company data, so the agent uses its own identity."*
-3. **"Book March 10 to 14 as annual leave"**. Maya gives the agent consent: **Review and approve**, then **Allow**. This lets the agent work with her leave; the request itself waits for her manager. Point at the card, which lists only the two permissions her role holds, and at LV-2105, "filed HR Agent for Maya". *"It acts for Maya only after she consents, and only for what she allowed."*
+3. **"Book March 10 to 14 as annual leave"**. Maya gives the agent consent: **Review and approve**, then **Allow**. This lets the agent work with her leave; the request itself waits for her manager. Point at the **Approved by you** card, which lists only the permissions her role holds, and at LV-2105, "filed HR Agent for Maya". *"It acts for Maya only after she consents, and only for what she allowed."*
 4. **"Is the VPN down?"** Point at the steps: the HR Agent hands the question to the IT Agent, both on their own. *"Agent to agent, each with its own identity."*
 5. **"My VPN keeps dropping. Raise a ticket for me."** Maya consents again, for IT tickets this time. In the log console, point at "Exchanged the person's token": IT Agent, through the HR Agent, for Maya, with only `it.ticket.create`. *"The IT Agent exchanges Maya's token for one that names both agents and carries only the permission this step needs."*
-6. **Agents page.** Show "Done for you", then click **Remove your approvals**. Ask **"Book March 22 to 25 as annual leave"** and consent with only `hr.plan` switched on. "Requested leave" is refused: missing `hr.request`. *"Maya decides how far the agent goes, and the HR server enforces it."* Sign out.
+6. **Agents page.** Show "Done for you", then click **Remove approvals** in the HR Agent card. Ask **"Book March 22 to 25 as annual leave"** and consent with only `hr.plan` switched on. "Requested leave" shows **Blocked**: not allowed to request leave for her. *"Maya decides how far the agent goes, and the HR server enforces it."* Sign out.
 7. **Arjun.** Ask **"What is pending for me?"** and consent: his card lists four permissions. Then ask **"Approve LV-2103"**: as Leo's manager, Arjun approves Leo's leave. Point at "decided HR Agent for Arjun". *"Same agent. What it may do depends on whose consent it holds."* Sign out.
 8. **Leo.** The HR Agent panel says "The HR Agent isn't part of your role". *"Leo's role doesn't include the agent, so it turns him away at the door."*
 
@@ -27,4 +27,4 @@ Show Arjun before Leo, so Leo's Leave page shows his request decided by Arjun's 
 
 - **"Someone else is still signed in to Acme in this browser":** click **Sign them out**, then sign in again. To show two people at once, sign the second one in to a private window.
 - **A slow answer, or "The HR Agent couldn't finish that":** ask again.
-- **A step is refused right after consent:** the permissions weren't switched on. Click **Reset** in the HR Agent panel and ask again.
+- **A step is refused right after consent:** the permissions weren't switched on. Click **Remove approvals** in the HR Agent panel and ask again.
