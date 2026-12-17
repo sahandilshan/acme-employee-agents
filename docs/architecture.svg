@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1310 720" width="1310" height="720" role="img" aria-labelledby="title desc">
 <title id="title">How the Acme services talk</title>
-<desc id="desc">People use the portal and the log console, and sign in at the identity server's runtime. The portal forwards to the HR server, the IT server and the HR agent. The HR agent calls the HR server's MCP endpoint and hands tasks to the IT agent, which calls the IT server's MCP endpoint. Inside the IT server, the IT service runs the onboarding flow at the runtime to create one resolver agent per ticket. Every service gets tokens and keys from the runtime and sends its decisions to the log console. The console in the cloud deploys apps, agents, roles and flows to the runtime. The agents and resolvers call Gemini.</desc>
+<desc id="desc">People use the portal and the log console, and sign in at the identity server's runtime. The portal forwards to the HR server, the IT server and the HR agent. The HR agent calls the HR server's MCP endpoint and hands tasks to the IT agent, which calls the IT server's MCP endpoint. Inside the IT server, the IT service runs the onboarding flow at the runtime to create one resolver agent per ticket, with a role that grants only ticket:resolve. Every service gets tokens and keys from the runtime and sends its decisions to the log console. The console in the cloud deploys apps, agents, roles and flows to the runtime. The agents and resolvers call Gemini.</desc>
 <style>
 svg{--bg:#ffffff;--surface:#ffffff;--ink:#18202b;--slate:#5b6573;--line:#c6ccc4;--person:#2459c4;--person-wash:#e6eefd;--hr:#7a4fd8;--hr-wash:#efe9fb;--it:#b45309;--it-wash:#fbf0dc;--res:#0f766e;--res-wash:#dff3f1;--cloud:#1d3b5c;--cloud-wash:#eaf0f6}
 @media (prefers-color-scheme:dark){svg{--bg:#0f1513;--surface:#18211e;--ink:#e8ece9;--slate:#a3acb8;--line:#3a4842;--person:#86a9ff;--person-wash:#17233d;--hr:#b49bff;--hr-wash:#251c3d;--it:#f0a35b;--it-wash:#33230f;--res:#5fd4c8;--res-wash:#10302d;--cloud:#9fc2e8;--cloud-wash:#16202c}}
@@ -74,11 +74,11 @@ text{font-family:system-ui,-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;f
 <text x="830" y="364" class="s" text-anchor="middle">/resolver; tickets in memory</text>
 <rect x="754" y="384" width="152" height="58" rx="9" class="box b-cl2"/>
 <text x="830" y="407" class="lb" text-anchor="middle">IT service</text>
-<text x="830" y="425" class="s" text-anchor="middle">own app, org permission</text>
+<text x="830" y="425" class="s" text-anchor="middle">org, ticket:resolve</text>
 <rect x="754" y="462" width="152" height="74" rx="9" class="box b-res"/>
 <text x="830" y="484" class="lb c-res" text-anchor="middle">Resolver agents</text>
 <text x="830" y="501" class="s" text-anchor="middle">one per ticket, 5 minutes,</text>
-<text x="830" y="517" class="s" text-anchor="middle">no permissions; Gemini</text>
+<text x="830" y="517" class="s" text-anchor="middle">ticket:resolve; Gemini</text>
 <path d="M830,442 L830,460" class="a a-res" marker-end="url(#ar)"/>
 
 <!-- log console -->
