@@ -57,6 +57,8 @@ Under each agent reply, the chain of hands shows who did each step and for whom.
 
 The Agents page shows what each agent does on its own and what you approved it to do for you, lets you remove those approvals, and lists the leave requests, decisions and tickets the agents made for you, each with its chain.
 
+To show the sample to others, follow [docs/demo-script.md](docs/demo-script.md).
+
 ### Denials you can trigger
 
 | Try | Refused by | Why |
@@ -196,6 +198,7 @@ All settings live in `.env`; see `.env.example`.
 | `hr-server/`, `it-server/` | REST API and MCP server of each system, with sample data |
 | `log-console/` | The log console |
 | `docs/set-up-acme.md` | What to create in Choreo Identity & Access Management, and the settings that point the sample at it |
+| `docs/demo-script.md` | A 15-minute walkthrough for showing the sample to others |
 | `reset.sh`, `try-bypass.sh` | Start over; try the shortcut the IT server refuses |
 | `lib/` | Shared code: token checks, the gate every server uses, decision logging, the MCP client, the Gemini loop |
 
