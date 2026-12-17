@@ -78,7 +78,7 @@ To show the sample to others, follow [docs/demo-script.md](docs/demo-script.md).
 ./reset.sh
 ```
 
-This rebuilds anything you changed and puts the sample back to how it started: the servers, agents and log console start empty, and open portal tabs sign out, from the portal and from Choreo Identity & Access Management, on their next load. Consents live in your organization and stay. The IT server deletes the expired resolver agents the IT service created as it starts. Nothing is kept on disk, so `docker compose down` followed by `docker compose up -d` does the same.
+This rebuilds anything you changed and puts the sample back to how it started: the servers, agents and log console start empty, and open portal tabs sign out, from the portal and from Choreo Identity & Access Management, on their next load. Consents live in your organization and stay. The IT server deletes the expired resolver agents the IT service created as it starts. A resolver whose lifespan hasn't ended yet stays, so a new ticket with its number gets a resolver whose name ends in a short code. Nothing is kept on disk, so `docker compose down` followed by `docker compose up -d` does the same.
 
 ## How it works
 

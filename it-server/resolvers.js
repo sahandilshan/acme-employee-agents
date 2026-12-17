@@ -41,9 +41,11 @@ class AdminError extends Error {
   }
 }
 
-// The flow error for attributes, such as the name, that already belong to another agent, and the
-// error for a flow ID that no longer exists.
-const ALREADY_EXISTS = 'FET-1007';
+// The flow errors for attributes, such as the name, that already belong to another agent: the flow
+// finds an agent with all the same attributes before creating one (FET-1007, or FET-1024 in the
+// target organization unit), or, when another attribute such as the model provider differs, the
+// create itself is refused (FET-1080). Then the error for a flow ID that no longer exists.
+const NAME_TAKEN = new Set(['FET-1007', 'FET-1024', 'FET-1080']);
 const FLOW_NOT_FOUND = 'FLM-1003';
 
 export function createResolvers({ log, selfUrl }) {
@@ -151,7 +153,7 @@ export function createResolvers({ log, selfUrl }) {
     try {
       run = await runFlow(inputs(name), trace);
     } catch (err) {
-      if (err.code !== ALREADY_EXISTS) throw err;
+      if (!NAME_TAKEN.has(err.code)) throw err;
       name = `${NAME_PREFIX} for ${ticket.id} (${randomBytes(2).toString('hex')})`;
       run = await runFlow(inputs(name), trace);
     }

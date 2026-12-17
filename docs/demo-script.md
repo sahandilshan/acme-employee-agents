@@ -4,7 +4,7 @@ A walkthrough for showing the sample to others, in about 20 minutes. It assumes 
 
 ## Before you start
 
-- Run `./reset.sh`, so the request IDs match the ones below.
+- Run `./reset.sh`, so the request IDs match the ones below. Run it at least five minutes after the last ticket you opened: a resolver whose lifespan hasn't ended stays in your organization, and a new ticket with its number gets a resolver whose name ends in a short code, such as **IT Resolver for IT-1045 (3267)**.
 - At least five minutes before you start, sign in as Maya, open **IT help** and open a ticket: category Hardware problem, title "The third-floor printer doesn't print". Its resolver agent leaves it for the IT team, because printing has an outage, and by the time you start its lifespan has ended. Sign out.
 - Put the portal (http://localhost:3000) and the log console (http://localhost:3100) side by side.
 - On each consent screen, switch on the permissions and attributes the person gives, then click **Allow** once.
