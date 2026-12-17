@@ -7,10 +7,11 @@
 //      flow (RESOLVER_FLOW_HANDLE), an administration flow, with POST /flow/execute. It gives the flow
 //      every value at the start: agent type, organization unit, name, description, model provider and
 //      the lifespan end (validUntil). The flow creates the agent with client credentials only, owned
-//      by the IT service, and returns its secret once.
-//   2. The new agent signs in with that secret, reads its ticket and reports through the IT server's
-//      resolver API, which lets in only the agent assigned to the ticket. It asks for a new token at
-//      every step, so the identity server decides at every step whether it may still act.
+//      by the IT service, assigns it the IT resolver role, and returns its secret once.
+//   2. The new agent signs in with that secret and asks for ticket:resolve, the one permission its
+//      role grants. It reads its ticket and reports through the IT server's resolver API, which lets
+//      in only a token with ticket:resolve from the agent assigned to the ticket. It asks for a new
+//      token at every step, so the identity server decides at every step whether it may still act.
 //   3. It decides on its own whether it can resolve the ticket (Gemini, or a few rules without a key).
 //   4. When the lifespan ends, the identity server reports the agent EXPIRED and refuses it tokens.
 //      The IT server checks both, and marks the resolver expired on the ticket once the identity
@@ -29,6 +30,8 @@ import { describe, scopes } from '../lib/tokens.js';
 import * as it from './tickets.js';
 
 const NAME_PREFIX = 'IT Resolver';
+// What a resolver asks for: the IT resolver role, which the onboarding flow assigns, grants it.
+const RESOLVE = 'ticket:resolve';
 const WORK_PAUSE_MS = 4000; // long enough for "working on it" to show before the answer
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -191,7 +194,7 @@ export function createResolvers({ log, selfUrl }) {
   async function work(agent, ticket, trace, names) {
     const client = createClient({ clientId: agent.clientId, clientSecret: agent.clientSecret });
     async function call(method, path, body) {
-      const res0 = await client.clientCredentials({ resource: resources.itApi });
+      const res0 = await client.clientCredentials({ resource: resources.itApi, scope: RESOLVE });
       const claims = decodeJwt(res0.access_token);
       rlog({ trace, kind: 'TOKEN', decision: 'INFO', target: 'client_credentials', ...describe(claims), perms: [...scopes(claims)], names });
       const res = await fetch(`${selfUrl}/resolver/tickets/${encodeURIComponent(ticket.id)}${path}`, {
@@ -271,7 +274,7 @@ export function createResolvers({ log, selfUrl }) {
     }
     try {
       const client = createClient({ clientId: agent.clientId, clientSecret: agent.clientSecret });
-      const res = await client.clientCredentials({ resource: resources.itApi });
+      const res = await client.clientCredentials({ resource: resources.itApi, scope: RESOLVE });
       rlog({ trace, kind: 'TOKEN', decision: 'INFO', target: 'client_credentials', ...describe(decodeJwt(res.access_token)), names, detail: 'still issued after the lifespan ended' });
     } catch (err) {
       rlog({ trace, kind: 'TOKEN', decision: 'DENY', target: 'client_credentials', mode: 'own', sub: agent.id, names, reason: `its lifespan ended: ${err.message}` });

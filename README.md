@@ -9,7 +9,7 @@ The sample shows four patterns:
 | An agent acting on its own | "Which days are holidays in March?" | The HR agent's own token (client credentials) |
 | An agent acting for a person | "Book March 10 to 14 as annual leave" | Maya's token, issued to the HR agent after she approves it, with `act: HR agent` |
 | An agent calling another agent | "Raise a ticket for my VPN" | Maya's token, exchanged by the IT agent, with `act: IT agent > HR agent` |
-| An agent onboarded for one job | Open an IT ticket | The resolver agent's own token, with no permissions; the IT server lets it work on its own ticket only, and the token stops coming when the agent's lifespan ends |
+| An agent onboarded for one job | Open an IT ticket | The resolver agent's own token, with only `ticket:resolve`, from the role the onboarding flow gives it; the IT server lets it work on its own ticket only, and the token stops coming when the agent's lifespan ends |
 
 An employee portal, the two agents, an HR server and an IT server, and a log console that shows every allow and refuse decision as it happens run on your machine with Docker Compose. People and agents sign in with your organization in Choreo Identity & Access Management.
 
@@ -94,7 +94,7 @@ Your organization holds six resource servers. Each token names exactly one of th
 |---|---|---|
 | HR API `https://hr.acme.example/api` | People, through the portal | `leave:view`, `leave:apply`, `leave:approve` |
 | HR MCP `https://hr.acme.example/mcp` | The HR agent | `hr.calendar` (own), `hr.plan`, `hr.request`, `hr.team`, `hr.decide` (for a person) |
-| IT API `https://it.acme.example/api` | People, through the portal; a resolver agent, for its own ticket | `ticket:view`, `ticket:create` (a resolver holds none) |
+| IT API `https://it.acme.example/api` | People, through the portal; a resolver agent, for its own ticket | `ticket:view`, `ticket:create` for people; `ticket:resolve` for resolvers |
 | IT MCP `https://it.acme.example/mcp` | The IT agent | `it.status`, `it.kb` (own), `it.ticket.create`, `it.ticket.read` (for a person) |
 | HR agent chat `https://hr-agent.acme.example` | People, through the portal | `agent:access` |
 | IT agent tasks `https://it-agent.acme.example` | The HR agent | `it-agent:invoke` |
@@ -110,7 +110,8 @@ Roles grant the permissions:
 | `acme-intern` | Leo | `leave:view`, `leave:apply`, `ticket:view`, `ticket:create` |
 | `acme-hr-agent-role` | HR agent | `hr.calendar`, `it-agent:invoke` |
 | `acme-it-agent-role` | IT agent | `it.status`, `it.kb` |
-| Resolver onboarding | The IT service's application | The organization permission (`org`) of the identity server's own resource server, which lets it run the agent onboarding flow and list and delete agents |
+| Resolver onboarding | The IT service's application | The organization permission (`org`) of the identity server's own resource server, which lets it run the agent onboarding flow and list and delete agents, and `ticket:resolve`, so it may give resolvers the IT resolver role: a caller may assign a role only when it holds every permission the role grants |
+| IT resolver | Every resolver agent, from the onboarding flow | `ticket:resolve` |
 
 The IT agent holds no ticket permission of its own. It can open a ticket only with a person's authority, which it gets by exchanging that person's token.
 
@@ -121,7 +122,7 @@ Every service verifies a token's signature against your organization's keys, its
 - **HR and IT REST APIs** accept a person's own token from the portal: no `act` claim, issued to the `acme-portal` client, holding the route's permission.
 - **HR and IT MCP servers** accept their own agent only: the agent's own token, or a person's token whose current actor (`act.sub`) is that agent. Each tool says whether it runs as the agent or for a person, and which permission it needs.
 - **The HR agent** accepts chat only with a person's portal token holding `agent:access`. It decides on leave only when your message names the request (for example `LV-2103`), and the HR server leaves team members' notes out of what the agent's model reads.
-- **The IT server's resolver API** accepts only the own token of the agent the IT server onboarded for the ticket in the path. A resolver holds no permissions: the assignment is the permission.
+- **The IT server's resolver API** accepts only the own token of the agent the IT server onboarded for the ticket in the path, holding `ticket:resolve`. The permission says the caller may work on tickets; the assignment says which one. The IT service holds `ticket:resolve` too, so it may assign the IT resolver role, but it isn't assigned to any ticket, so its token gets no further.
 - **The IT agent** accepts tasks only with an agent's own token holding `it-agent:invoke`, which only the HR agent's role grants. An attached person token must be for the IT MCP server and name the calling agent as its current actor.
 
 ### The three kinds of token
@@ -154,9 +155,9 @@ An exchanged token can carry only permissions the person's token already had. Th
 
 When a ticket opens, on the IT help page or through the agents, the IT server onboards a resolver agent for it:
 
-1. The IT server signs in as the IT service, with an application of its own (client credentials only). Its role grants the organization permission, so its token can run agent onboarding flows.
-2. It runs the **IT Ticket Resolver Onboarding** flow, an administration flow, with `POST /flow/execute`, and gives it every value at the start: the IT Agent's agent type and organization unit, the agent's name, a description that names the ticket, the model provider, and `validUntil` five minutes ahead (`RESOLVER_LIFESPAN_SECONDS`). The flow creates the agent with client credentials only and a secret of its own, owned by the IT service, and returns the secret once.
-3. The resolver signs in with its own secret for the IT API and gets a token with no permissions. The IT server lets that token read and update only the ticket it onboarded the agent for.
+1. The IT server signs in as the IT service, with an application of its own (client credentials only). Its role grants the organization permission, so its token can run agent onboarding flows, and `ticket:resolve`, so the flow may give each resolver the IT resolver role.
+2. It runs the **IT Ticket Resolver Onboarding** flow, an administration flow, with `POST /flow/execute`, and gives it every value at the start: the IT Agent's agent type and organization unit, the agent's name, a description that names the ticket, the model provider, and `validUntil` five minutes ahead (`RESOLVER_LIFESPAN_SECONDS`). The flow creates the agent with client credentials only and a secret of its own, owned by the IT service, gives it the IT resolver role, and returns the secret once.
+3. The resolver signs in with its own secret for the IT API and asks for `ticket:resolve`, which its role grants. The IT server lets that token read and update only the ticket it onboarded the agent for.
 4. The resolver decides on its own whether it can resolve the ticket: with Gemini, or with a few rules when there is no key. It reports that it is working on the ticket, then the result.
 5. When the lifespan ends, Choreo Identity & Access Management reports the agent `EXPIRED` and refuses it tokens. The IT server checks both and logs them, and once the agent is reported `EXPIRED`, the ticket shows the resolver as Expired. A resolver that stops before it reports a result leaves the ticket to the IT team.
 

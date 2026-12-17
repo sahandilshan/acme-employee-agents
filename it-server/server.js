@@ -3,7 +3,8 @@
 //   /mcp  MCP for the IT agent only, with its own token or a person's token it obtained by
 //         token exchange (it.*). A person's token held by any other agent is refused at the door.
 //   /resolver  for resolver agents: each new ticket gets one, onboarded on the spot (resolvers.js).
-//         Only the agent assigned to a ticket gets in, and only for that ticket.
+//         Only the agent assigned to a ticket gets in, with its own token (ticket:resolve), and only
+//         for that ticket.
 
 import express from 'express';
 import { z } from 'zod';
@@ -49,7 +50,7 @@ app.post('/api/me/tickets', gate.rest('ticket:create'), async (req, res) => {
 
 // --- REST, for the resolver agent assigned to a ticket ------------------------------------------
 
-const assigned = gate.assigned((id) => it.get(String(id)));
+const assigned = gate.assigned('ticket:resolve', (id) => it.get(String(id)));
 app.get('/resolver/tickets/:id', assigned, (req, res) => res.json(it.resolverContext(req.ticket)));
 app.post('/resolver/tickets/:id/report', assigned, (req, res) => {
   try {
