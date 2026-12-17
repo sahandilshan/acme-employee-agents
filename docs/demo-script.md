@@ -10,7 +10,7 @@ A walkthrough for showing the sample to others, in about 15 minutes. It assumes 
 
 ## The walkthrough
 
-1. **Landing page.** Point at the three ribbons. *"An agent acts as itself, for you, or through another agent for you."* Sign in as Maya.
+1. **Sign-in page.** Acme's own portal: leave, IT help and the HR Agent. *"Watch the label under each answer. It says whether an agent acted on its own, for Maya, or through another agent for her."* Sign in as Maya.
 2. **"Which days are holidays in March?"** In the log console, point at the HR server's line: allowed, HR Agent on its own, `hr.calendar`. *"Company data, so the agent uses its own identity."*
 3. **"Book March 10 to 14 as annual leave"**. Maya gives the agent consent: **Review and approve**, then **Allow**. This lets the agent work with her leave; the request itself waits for her manager. Point at the **Approved by you** card, which lists only the permissions her role holds, and at LV-2105, "filed HR Agent for Maya". *"It acts for Maya only after she consents, and only for what she allowed."*
 4. **"Is the VPN down?"** Point at the steps: the HR Agent hands the question to the IT Agent, both on their own. *"Agent to agent, each with its own identity."*
@@ -25,6 +25,6 @@ Show Arjun before Leo, so Leo's Leave page shows his request decided by Arjun's 
 
 ## If something goes wrong
 
-- **"Someone else is still signed in to Acme in this browser":** click **Sign them out**, then sign in again. To show two people at once, sign the second one in to a private window.
+- **"Another person is signed in to Acme in this browser":** click **Sign out the other person**, then sign in again. To show two people at once, sign the second one in to a private window.
 - **A slow answer, or "The HR Agent couldn't finish that":** ask again.
 - **A step is refused right after consent:** the permissions weren't switched on. Click **Remove approvals** in the HR Agent panel and ask again.

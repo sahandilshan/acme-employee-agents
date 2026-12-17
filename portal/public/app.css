@@ -7,24 +7,24 @@
   --surface: #ffffff;
   --ink: #18202b;
   --slate: #5b6573;
-  --mist: #8a93a0;
+  --mist: #7d8796; /* non-text only: status dots and the edges of fields, day cells and the grip, 3:1 on paper, surface and washes */
   --line: #dce0da;
   --line-strong: #c6ccc4;
   --spruce: #0e7c66;
   --spruce-ink: #0a5e4d;
   --spruce-wash: #e3f1ec;
 
-  --person: #2f6feb;
+  --person: #2459c4;
   --person-wash: #e6eefd;
   --hr: #7a4fd8;
   --hr-wash: #efe9fb;
-  --it: #c27c0e;
+  --it: #b45309;
   --it-wash: #fbf0dc;
 
-  --allow: #1f8a4c;
+  --allow: #1e864a;
   --deny: #c2412d;
   --deny-wash: #fbe9e5;
-  --warn: #a66a06;
+  --warn: #a46806;
 
   --radius-s: 6px;
   --radius-m: 10px;
@@ -75,10 +75,12 @@ p { margin: 0; }
 .field { display: grid; gap: 4px; font-size: 13px; font-weight: 600; color: var(--slate); align-content: start; }
 .field input, .field select, .field textarea {
   font-size: 15px; font-weight: 400; color: var(--ink);
-  border: 1px solid var(--line-strong); border-radius: var(--radius-s);
+  border: 1px solid var(--mist); border-radius: var(--radius-s);
   padding: 8px 10px; background: var(--surface); min-width: 0;
 }
 .field textarea { resize: vertical; min-height: 76px; }
+/* Pinned, not left to each browser's default grey. */
+::placeholder { color: var(--slate); opacity: 1; }
 .segmented { justify-self: start; display: inline-flex; border: 1px solid var(--line-strong); border-radius: var(--radius-s); overflow: hidden; }
 .segmented button { border: 0; background: var(--surface); padding: 7px 14px; cursor: pointer; font-weight: 600; color: var(--slate); }
 .segmented button[aria-pressed='true'] { background: var(--ink); color: #fff; }
@@ -105,37 +107,50 @@ p { margin: 0; }
   padding: 3px 9px; border-radius: 999px; border: 1.5px solid var(--person); color: var(--person); background: var(--person-wash);
 }
 .chain .for .word { font-weight: 500; color: var(--slate); }
-.chain .own { margin-left: 6px; align-self: center; color: var(--slate); font-weight: 500; }
-/* Outside the landing page, "on its own" is a pill as heavy as "for Maya": acting alone is as much
-   a fact as acting for someone. */
-.chain:not(.big) .own {
-  display: inline-flex; align-items: center; align-self: stretch;
+/* "On its own" is a pill as heavy as "for Maya": acting alone is as much a fact as acting for someone. */
+.chain .own {
+  display: inline-flex; align-items: center; align-self: stretch; margin-left: 6px;
   padding: 3px 9px; border-radius: 999px; border: 1.5px solid var(--slate); color: var(--ink); background: var(--surface); font-weight: 650;
 }
 .chain .alone { padding: 3px 9px; border-radius: 999px; border: 1.5px solid var(--person); color: var(--person); background: var(--person-wash); }
-/* "via" makes the three-hand chain wider; on a narrow landing column it wraps instead of overflowing. */
-.chain.big { font-size: 20px; flex-wrap: wrap; row-gap: 8px; }
-.chain.big .hand { padding: 10px 22px 10px 16px; margin-right: -5px; border-radius: 6px 0 0 6px; clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 0 100%); }
-.chain.big .hand:has(+ .via) { clip-path: none; border-radius: 6px; padding-right: 16px; margin-right: 0; }
-.chain.big .via { margin: 0 12px; font-size: 16px; }
-.chain.big .for { margin-left: 12px; padding: 7px 16px; border-width: 2px; }
-.chain.big .own { margin-left: 12px; font-size: 16px; }
 
 /* --- Sign-in ------------------------------------------------------------------------------ */
 
-.welcome { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); }
-.welcome .story { padding: 64px clamp(24px, 6vw, 88px); display: flex; flex-direction: column; gap: 28px; justify-content: center; }
-.welcome .brand { display: flex; align-items: center; gap: 12px; font-weight: 750; font-size: 18px; }
-.welcome .brand img { width: 36px; height: 36px; }
-.welcome h1 { font-size: clamp(34px, 4.4vw, 54px); max-width: 14ch; }
-.welcome .about { background: var(--surface); border-left: 1px solid var(--line); padding: 64px clamp(24px, 4vw, 56px); display: flex; flex-direction: column; justify-content: center; gap: 40px; }
-.mode { display: grid; gap: 12px; justify-items: start; }
-.mode p { color: var(--slate); font-size: 16px; max-width: 34ch; }
-.progress { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; max-width: 320px; }
-.progress span { height: 4px; border-radius: 2px; background: var(--line); }
-.progress span.done { background: var(--spruce); }
-.progress span.now { background: var(--spruce); opacity: 0.4; animation: pulse 900ms ease-in-out infinite alternate; }
-@keyframes pulse { from { opacity: 0.2; } to { opacity: 0.6; } }
+/* The sign-in on the left, what the portal holds on the right. One bold thing: the heading and the
+   button under it. Signing in and a sign-in that didn't finish use the same page and keep its shape. */
+.welcome { min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); }
+/* The shell's main scrolls and is a size container; this one is only the column. */
+.welcome > main { overflow: visible; container-type: normal; display: flex; flex-direction: column; padding: 28px clamp(24px, 6vw, 88px) 48px; }
+.signin .brand { display: flex; align-items: center; gap: 10px; font-weight: 750; font-size: 17px; }
+.signin .brand img { width: 32px; height: 32px; }
+.signin-body { margin-block: auto; padding-block: 48px; display: flex; flex-direction: column; align-items: flex-start; max-width: 32rem; }
+.signin h1 { font-size: clamp(34px, 3.8vw, 46px); line-height: 1.1; text-wrap: balance; }
+/* Focused only by the script, after a sign-in error, so reading starts there. It is not a control. */
+.signin h1:focus { outline: none; }
+.signin .lede { margin-top: 14px; font-size: 18px; color: var(--slate); max-width: 30ch; text-wrap: balance; }
+.signin .error-box { margin-top: 20px; max-width: 44ch; }
+.signin-btn { margin-top: 32px; min-height: 48px; min-width: 200px; max-width: 100%; padding: 10px 24px; justify-content: center; font-size: 16px; white-space: normal; text-align: center; }
+/* In the button's place while signing in, as tall as it. */
+.signing { margin-top: 32px; min-height: 48px; display: flex; align-items: center; gap: 12px; font-weight: 600; }
+/* Under reduced motion the shared rule stops the spin; the ring with its one spruce quarter stays. */
+.spinner { flex: none; width: 20px; height: 20px; border-radius: 50%; border: 2.5px solid var(--line-strong); border-top-color: var(--spruce); animation: spin 800ms linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.signin-help { margin-top: 16px; font-size: 14px; color: var(--slate); }
+
+.features { background: var(--surface); border-left: 1px solid var(--line); padding: 48px clamp(24px, 4vw, 64px); display: flex; flex-direction: column; justify-content: center; }
+.features ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 28px; max-width: 26rem; }
+.features li { display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 14px; align-items: start; }
+.features .icon { color: var(--slate); }
+.features .icon svg, .features .icon img { display: block; width: 36px; height: 36px; }
+.features p { margin-top: 2px; font-size: 14.5px; color: var(--slate); }
+
+/* Narrow: what the portal holds goes under the sign-in, on its white surface to the bottom. */
+@media (max-width: 720px) {
+  .welcome { display: flex; flex-direction: column; }
+  .welcome > main { padding: 20px 24px 40px; }
+  .signin-body { margin-block: 0; padding-block: 48px 0; }
+  .features { flex: 1; border-left: 0; border-top: 1px solid var(--line); padding: 32px 24px 48px; justify-content: flex-start; }
+}
 .error-box { border: 1px solid #efc2b8; background: var(--deny-wash); color: #7d2416; border-radius: var(--radius-s); padding: 12px 14px; }
 
 /* --- Shell -------------------------------------------------------------------------------- */
@@ -177,12 +192,12 @@ section.block { display: grid; gap: 14px; }
 .balance { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 14px; align-items: center; }
 .balance .year { font-weight: 700; }
 .days { display: grid; grid-template-columns: repeat(18, minmax(0, 1fr)); gap: 3px; max-width: 520px; }
-.days span { height: 22px; border-radius: 3px; border: 1.5px solid var(--line-strong); background: var(--surface); }
+.days span { height: 22px; border-radius: 3px; border: 1.5px solid var(--mist); background: var(--surface); }
 .days span.used { background: var(--ink); border-color: var(--ink); }
 .days span.pending { border-color: var(--ink); background: repeating-linear-gradient(135deg, var(--ink) 0 2px, transparent 2px 6px); }
 .balance .left { font-weight: 650; white-space: nowrap; }
 .legend { display: flex; gap: 18px; font-size: 13px; color: var(--slate); }
-.legend i { display: inline-block; width: 12px; height: 12px; border-radius: 2px; border: 1.5px solid var(--line-strong); vertical-align: -1px; margin-right: 6px; }
+.legend i { display: inline-block; width: 12px; height: 12px; border-radius: 2px; border: 1.5px solid var(--mist); vertical-align: -1px; margin-right: 6px; }
 .legend i.used { background: var(--ink); border-color: var(--ink); }
 .legend i.pending { border-color: var(--ink); background: repeating-linear-gradient(135deg, var(--ink) 0 2px, transparent 2px 5px); }
 
@@ -229,7 +244,7 @@ section.block { display: grid; gap: 14px; }
 .status.approved::before, .status.operational::before, .status.resolved::before { background: var(--allow); }
 .status.pending::before, .status.degraded::before, .status.open::before, .status.in-progress::before { background: var(--warn); }
 .status.rejected::before, .status.outage::before { background: var(--deny); }
-.status.withdrawn { color: var(--mist); }
+.status.withdrawn { color: var(--slate); }
 
 .holidays { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 0 24px; }
 .holidays div { padding: 8px 0; border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; gap: 8px; font-size: 14px; }
@@ -293,7 +308,7 @@ main { container: main / inline-size; }
 .approvals { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-size: 13px; }
 /* Approved reads "Leave ✓" in the person's blue; not approved reads "IT tickets · not yet" on a dashed edge. */
 .approval-chip { display: inline-flex; align-items: center; padding: 3px 10px; border-radius: 999px; border: 1px dashed var(--line-strong); color: var(--slate); font-size: 13px; white-space: nowrap; }
-.approval-chip.on { border: 1px solid var(--person); color: #1f55c7; background: var(--person-wash); font-weight: 600; }
+.approval-chip.on { border: 1px solid var(--person); color: var(--person); background: var(--person-wash); font-weight: 600; }
 .approval-chip.on b { font-weight: 800; }
 
 /* Collapsed to a rail: the agent's icon expands it again. */
@@ -311,7 +326,7 @@ main { container: main / inline-size; }
 .resizer { position: relative; z-index: 5; cursor: col-resize; touch-action: none; }
 .resizer::before { content: ''; position: absolute; inset: 0 -6px 0 -3px; }
 .resizer::after { content: ''; position: absolute; top: 0; bottom: 0; left: -1px; width: 3px; transition: background-color 120ms ease; }
-.resizer .grip { position: absolute; top: 50%; left: -3px; width: 7px; height: 40px; margin-top: -20px; border-radius: 4px; border: 1px solid var(--line-strong); background: var(--surface); }
+.resizer .grip { position: absolute; top: 50%; left: -3px; width: 7px; height: 40px; margin-top: -20px; border-radius: 4px; border: 1px solid var(--mist); background: var(--surface); }
 .resizer:focus-visible { outline: none; }
 .resizer:hover::after, .resizer:focus-visible::after, .shell.resizing .resizer::after { background: var(--person); }
 .resizer:hover .grip, .resizer:focus-visible .grip, .shell.resizing .resizer .grip { border-color: var(--person); background: var(--person); }
@@ -372,7 +387,7 @@ main { container: main / inline-size; }
 .suggestions button:hover { border-color: var(--ink); }
 
 .composer { border-top: 1px solid var(--line); padding: 12px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; }
-.composer textarea { resize: none; min-height: 44px; max-height: 140px; border: 1px solid var(--line-strong); border-radius: var(--radius-m); padding: 10px 12px; }
+.composer textarea { resize: none; min-height: 44px; max-height: 140px; border: 1px solid var(--mist); border-radius: var(--radius-m); padding: 10px 12px; }
 .locked { padding: 24px 18px; display: grid; gap: 12px; align-content: start; }
 
 @media (max-width: 980px) {
@@ -380,8 +395,6 @@ main { container: main / inline-size; }
   .dock { position: fixed; inset: 60px 0 0 0; z-index: 10; display: none; }
   .shell.dock-open .dock { display: grid; }
   .dock-toggle { display: inline-flex; }
-  .welcome { grid-template-columns: minmax(0, 1fr); }
-  .welcome .about { border-left: 0; border-top: 1px solid var(--line); }
 }
 @media (max-width: 640px) {
   /* Fits a 360px screen: logo, three sections, the HR Agent icon and Sign out, with room to spare. The

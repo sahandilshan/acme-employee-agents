@@ -1,6 +1,6 @@
 // Acme Employee Portal. Plain modules, no build step.
 
-import { STEPS, OTHER_SESSION, tokens, claimsOf, idClaims, startStep, handleCallback, signOut, forget } from './auth.js';
+import { OTHER_SESSION, tokens, claimsOf, idClaims, startStep, handleCallback, signOut, forget } from './auth.js';
 
 const app = document.getElementById('app');
 let config;
@@ -30,9 +30,11 @@ const ago = (isoTime) => {
 
 // Screen readers hear updates through one polite live region outside #app, so re-rendering a page
 // stays silent. Clearing it first and setting the text a frame later makes a repeated message read again.
+// Only the signed-in portal speaks here: a chat reply that lands after the sign-in expired must not
+// talk over the sign-in page, which says its message through focus (see focusHeading).
 function announce(text) {
   const status = document.getElementById('status');
-  if (!status) return;
+  if (!status || !document.getElementById('shell')) return;
   status.textContent = '';
   requestAnimationFrame(() => { status.textContent = text; });
 }
@@ -164,13 +166,13 @@ const firstName = (sub, name) => (sub === state.me?.sub ? state.me.first : Strin
 // Several actors read "IT Agent via HR Agent": the first does the work, through the ones after it.
 // Only the last one points at the person, so the ribbon never reads as one agent handing to the next.
 // An actor the portal has no name for shows as "Another agent", never by its ID.
-function chain(by, forSub, { label, forName, big = false } = {}) {
+function chain(by, forSub, { label, forName } = {}) {
   const hands = (by ?? []).filter(Boolean).map((id) => (Object.hasOwn(config.agents, id) ? config.agents[id] : { name: 'Another agent', cls: 'other' }));
   const who = hands.map((a) => a.name).join(' via ');
   const said = forSub ? `${who}, for ${firstName(forSub, forName)}` : `${who} on its own`;
   const ribbon = hands.map((a) => h`<span class="hand ${a.cls}">${a.name}</span>`).join('<span class="via">via</span>');
   const tail = forSub ? h`<span class="for"><span class="word">for</span> ${firstName(forSub, forName)}</span>` : '<span class="own">on its own</span>';
-  return h`<span class="chain${big ? ' big' : ''}" role="img" aria-label="${label ?? said}">${raw(ribbon)}${raw(tail)}</span>`;
+  return h`<span class="chain" role="img" aria-label="${label ?? said}">${raw(ribbon)}${raw(tail)}</span>`;
 }
 
 // The agent ID for 'hr' or 'it', from the names the portal was given.
@@ -183,51 +185,84 @@ function agentChain(part, personSub, personName) {
 
 // --- Sign-in ------------------------------------------------------------------------------
 
-function renderWelcome(error) {
-  document.title = 'Acme Employee Portal';
-  app.innerHTML = h`
+// The signed-out page: the sign-in on the left, what the portal holds on the right. Signing in and a
+// sign-in that didn't finish draw the same page, so it keeps its shape between the redirects.
+// action: the button, or the signing-in line in its place.
+function signInPage({ heading = 'Acme Employee Portal', lede = true, error = '', action }) {
+  return h`
     <div class="welcome">
-      <div class="story">
+      <main class="signin">
         <div class="brand"><img src="/assets/acme.svg" alt=""> Acme</div>
-        <h1>Agents that act for you, only as far as you allow.</h1>
-        ${raw(error ? h`<p class="error-box" role="alert">${error}</p>` : '')}
-        <div><button class="btn primary" id="signin">Sign in</button></div>
-      </div>
+        <div class="signin-body">
+          <h1 tabindex="-1"${raw(error ? ' aria-describedby="signin-error"' : '')}>${heading}</h1>
+          ${raw(lede ? '<p class="lede">Your leave, IT help and the HR Agent, in one place.</p>' : '')}
+          ${raw(error ? h`<p class="error-box" id="signin-error">${error}</p>` : '')}
+          ${raw(action)}
+          <p class="signin-help">Trouble signing in? Contact the IT service desk.</p>
+        </div>
+      </main>
       ${raw(aboutPortal())}
     </div>`;
-  document.getElementById('signin').onclick = () => startStep(config, 0);
 }
 
-// The three ways an agent acts, beside the sign-in.
+// A sign-in message is read with the heading it describes, when focus moves there: a live region or a
+// role="alert" drawn while the page loads is not read reliably. The next Tab reaches the button.
+function focusHeading() {
+  app.querySelector('.signin h1').focus();
+}
+
+function renderWelcome(error) {
+  // Several requests can find the sign-in expired at once. The page and its message show once.
+  if (error && app.querySelector('.signin .error-box')?.textContent === error) return;
+  document.title = 'Sign in · Acme';
+  app.innerHTML = signInPage({ error, action: '<button class="btn primary signin-btn" id="signin">Sign in with your Acme account</button>' });
+  document.getElementById('signin').onclick = () => startStep(config, 0);
+  if (error) focusHeading();
+}
+
+// Leave and IT help in the HR Agent icon's form, a filled circle with a white line glyph, in a neutral
+// slate (set in app.css). The HR Agent keeps its own purple, as everywhere in the portal.
+const FEATURE_ICON = {
+  leave: '<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false"><circle cx="32" cy="32" r="32" fill="currentColor"/><g fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round"><circle cx="32" cy="32" r="7"/><path d="M32 15v5M32 44v5M15 32h5M44 32h5M20 20l3.5 3.5M40.5 40.5 44 44M20 44l3.5-3.5M40.5 23.5 44 20"/></g></svg>',
+  it: '<svg viewBox="0 0 64 64" aria-hidden="true" focusable="false"><circle cx="32" cy="32" r="32" fill="currentColor"/><g fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><rect x="17" y="18" width="30" height="21" rx="4"/><path d="M32 39v7M25 46h14"/></g></svg>',
+  hr: '<img src="/assets/hr-agent.svg" alt="">',
+};
+
+// What the portal holds, beside the sign-in.
 function aboutPortal() {
-  const hr = agentId('hr');
-  const it = agentId('it');
-  const you = { forName: 'you', big: true };
+  const rows = [
+    [FEATURE_ICON.leave, 'Leave', "Your balance, new requests, and your team's requests if you manage people."],
+    [FEATURE_ICON.it, 'IT help', 'Service status and your tickets.'],
+    [FEATURE_ICON.hr, 'HR Agent', 'Ask in plain words. It works on your leave and tickets only after you approve.'],
+  ];
   return h`
-    <aside class="about" aria-label="How the agents act">
-      <div class="mode">${raw(chain([hr], null, { big: true }))}<p>Answers company questions with its own access.</p></div>
-      <div class="mode">${raw(chain([hr], 'you', you))}<p>Works with your leave once you approve.</p></div>
-      <div class="mode">${raw(chain([it, hr], 'you', you))}<p>Takes on IT work from the HR Agent, still within your approval.</p></div>
+    <aside class="features" aria-labelledby="in-portal">
+      <h2 class="sr-only" id="in-portal">In the portal</h2>
+      <ul role="list">${raw(rows.map(([icon, name, text]) => h`<li><span class="icon">${raw(icon)}</span><div><h3>${name}</h3><p>${text}</p></div></li>`).join(''))}</ul>
     </aside>`;
 }
 
-function renderCollecting(collected, now, error) {
+// Signing in, or a sign-in that didn't finish when there is an error.
+function renderCollecting(error) {
+  if (!error) {
+    document.title = 'Signing in · Acme';
+    if (app.querySelector('.signing')) return; // already showing; drawing again would restart the spinner
+    app.innerHTML = signInPage({ action: '<p class="signing"><span class="spinner" aria-hidden="true"></span>Signing you in…</p>' });
+    return;
+  }
   // Someone else's sign-in session is still in this browser: the identity server keeps it when another
   // person signs in, so it has to end before this person can get the rest of their tokens.
   const other = error === OTHER_SESSION;
-  const message = other ? 'Someone else is still signed in to Acme in this browser.' : error;
-  app.innerHTML = h`
-    <div class="welcome">
-      <div class="story">
-        <div class="brand"><img src="/assets/acme.svg" alt=""> Acme</div>
-        <h1>${error ? "Sign-in didn't finish" : 'Signing you in'}</h1>
-        ${raw(error
-          ? h`<p class="error-box" role="alert">${message}</p><div><button class="btn primary" id="again">${other ? 'Sign them out' : 'Sign in again'}</button></div>`
-          : h`<div class="progress" role="progressbar" aria-label="Signing in" aria-valuemin="0" aria-valuemax="${STEPS.length}" aria-valuenow="${collected}">${raw(STEPS.map((_, i) => `<span class="${i < collected ? 'done' : i === now ? 'now' : ''}"></span>`).join(''))}</div>`)}
-      </div>
-      ${raw(aboutPortal())}
-    </div>`;
-  document.getElementById('again')?.addEventListener('click', () => (other ? signOut(config) : startStep(config, 0)));
+  const message = other ? 'Another person is signed in to Acme in this browser. Sign them out, then sign in as yourself.' : error;
+  document.title = "Sign-in didn't finish · Acme";
+  app.innerHTML = signInPage({
+    heading: "Sign-in didn't finish",
+    lede: false,
+    error: message,
+    action: h`<button class="btn primary signin-btn" id="again">${other ? 'Sign out the other person' : 'Sign in again'}</button>`,
+  });
+  document.getElementById('again').addEventListener('click', () => (other ? signOut(config) : startStep(config, 0)));
+  focusHeading();
 }
 
 // --- The signed-in shell ------------------------------------------------------------------
@@ -1302,10 +1337,12 @@ window.addEventListener('message', (e) => {
 
 async function start() {
   config = await (await fetch('/config.json')).json();
+  const { flow, returnTo } = JSON.parse(sessionStorage.getItem('acme.portal') ?? '{}');
   // After a reset the portal has a new boot ID: drop this tab's old tokens and chat. The identity
   // server's sign-in session outlives the reset, so end it too: the next person then starts clean.
+  // Only a sign-in under way carries on; an old /callback address reached with Back is not one.
   if (sessionStorage.getItem('acme.boot') !== config.bootId) {
-    const midSignIn = location.pathname === '/callback';
+    const midSignIn = location.pathname === '/callback' && Boolean(flow);
     sessionStorage.setItem('acme.boot', config.bootId);
     if (!midSignIn) {
       sessionStorage.removeItem('acme.chat');
@@ -1314,15 +1351,25 @@ async function start() {
     }
   }
 
+  // Where the person was going when they pressed Sign in (see startStep). Only a portal page counts.
+  const asked = Object.hasOwn(VIEWS, returnTo) ? returnTo : null;
+  // Back after signing in reaches an old /callback address. With no sign-in under way and the tokens
+  // still good, the person is signed in: show the page, not a sign-in that didn't finish.
+  if (location.pathname === '/callback' && !flow && tokens()) history.replaceState({}, '', asked ?? '/leave');
+
   if (location.pathname === '/callback') {
-    const pendingIndex = Number(JSON.parse(sessionStorage.getItem('acme.portal') ?? '{}').flow?.index ?? 0);
-    renderCollecting(pendingIndex, pendingIndex);
+    renderCollecting();
     const result = await handleCallback(config);
-    if (result.error) return renderCollecting(pendingIndex, -1, result.error);
-    renderCollecting(result.collected, result.done ? -1 : result.next);
+    if (result.error) {
+      renderCollecting(result.error);
+      // Leave /callback once the error shows, so a reload doesn't handle the same answer again, and Sign
+      // in again starts from the page the person was going to.
+      history.replaceState({}, '', asked ?? '/');
+      return;
+    }
     await new Promise((r) => setTimeout(r, result.done ? 500 : 320));
     if (!result.done) return startStep(config, result.next, { interactive: result.interactive });
-    history.replaceState({}, '', '/leave');
+    history.replaceState({}, '', asked ?? '/leave');
   }
 
   const t = tokens();
@@ -1353,4 +1400,10 @@ window.addEventListener('popstate', () => {
   uncoverPage();
   renderShell();
 });
+// A page brought back from the back-forward cache shows what was true when it was left: after a
+// sign-out, the last person's page. Load it again, so it shows what is true now.
+window.addEventListener('pageshow', (e) => {
+  if (e.persisted) location.reload();
+});
+
 start();

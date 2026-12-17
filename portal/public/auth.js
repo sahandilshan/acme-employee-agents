@@ -58,6 +58,8 @@ export async function startStep(config, index, { interactive = false } = {}) {
   if (index === 0) {
     stored.tokens = {};
     delete stored.idToken;
+    // The page the person was on when they pressed Sign in, to land on once the last step is done.
+    stored.returnTo = location.pathname;
   }
   write(stored);
   const url = new URL(`${config.iam}/oauth2/authorize`);
@@ -74,7 +76,10 @@ export async function startStep(config, index, { interactive = false } = {}) {
     ...(prompt ? { prompt } : {}),
     ...(prompt === 'none' && stored.idToken ? { id_token_hint: stored.idToken } : {}),
   }).toString();
-  location.assign(url);
+  // The later steps replace the address they leave, so the sign-in adds no /callback pages to the
+  // history: Back from the portal goes past the sign-in, not through each step of it.
+  if (index > 0) location.replace(url);
+  else location.assign(url);
 }
 
 function fail(stored, error) {
@@ -86,19 +91,28 @@ function fail(stored, error) {
 
 // Handles /callback. Returns { done } after the last token, { next } when another step follows
 // (with interactive: true to ask the same step again as a normal request), or { error } when the
-// sign-in was refused.
+// sign-in was refused or failed. It never throws: an answer it can't read is a sign-in that failed.
 export async function handleCallback(config) {
+  try {
+    return await callback(config);
+  } catch {
+    return fail(read(), SIGN_IN_FAILED);
+  }
+}
+
+async function callback(config) {
   const params = new URLSearchParams(location.search);
   const stored = read();
   const flow = stored.flow;
-  if (!flow || params.get('state') !== flow.state) return { error: 'This sign-in link is stale. Sign in again.' };
+  if (!flow || params.get('state') !== flow.state) return { error: 'That sign-in is no longer valid.' };
   if (NEEDS_PERSON.includes(params.get('error')) && flow.index > 0) {
-    if (!flow.interactive) return { next: flow.index, interactive: true, done: false, collected: flow.index };
+    if (!flow.interactive) return { next: flow.index, interactive: true, done: false };
     return fail(stored, OTHER_SESSION);
   }
   if (params.get('error') === 'access_denied') return { error: 'Sign-in was cancelled.' };
   if (params.get('error')) return { error: SIGN_IN_FAILED };
   const step = STEPS[flow.index];
+  // A network failure is a sign-in that didn't finish, not one that waits forever.
   const res = await fetch(`${config.iam}/oauth2/token`, {
     method: 'POST',
     headers: { 'content-type': 'application/x-www-form-urlencoded' },
@@ -110,7 +124,8 @@ export async function handleCallback(config) {
       code_verifier: flow.verifier,
       resource: config.resources[step.resource],
     }),
-  });
+  }).catch(() => null);
+  if (!res) return { error: SIGN_IN_FAILED };
   const body = await res.json().catch(() => ({}));
   if (!res.ok) return { error: SIGN_IN_FAILED };
   const first = stored.idToken ?? stored.tokens.hr;
@@ -121,7 +136,7 @@ export async function handleCallback(config) {
   delete stored.flow;
   write(stored);
   const nextIndex = flow.index + 1;
-  return nextIndex < STEPS.length ? { next: nextIndex, done: false, collected: nextIndex } : { done: true, collected: STEPS.length };
+  return nextIndex < STEPS.length ? { next: nextIndex, done: false } : { done: true };
 }
 
 export function signOut(config) {
