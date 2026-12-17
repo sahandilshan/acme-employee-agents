@@ -539,13 +539,24 @@ function wireLeaveForm() {
 
 // --- IT help ------------------------------------------------------------------------------
 
-async function renderIt() {
+// Service status and the catalog from the last full load, so following a resolver reads tickets only.
+let itCache = null;
+let itTimer = null;
+let itPosting = false; // a new ticket is on its way: following waits, so the form isn't drawn again under it
+
+async function renderIt({ follow = false } = {}) {
   const opened = openRows('it');
   const traceId = trace(); // one trace for the whole page load
-  const [services, catalog, tickets] = await Promise.all([api('/it/api', '/status', { traceId }), api('/it/api', '/catalog', { traceId }), api('/it/api', '/me/tickets', { traceId })]);
+  const [services, catalog, tickets] = follow && itCache
+    ? [itCache.services, itCache.catalog, await api('/it/api', '/me/tickets', { traceId })]
+    : await Promise.all([api('/it/api', '/status', { traceId }), api('/it/api', '/catalog', { traceId }), api('/it/api', '/me/tickets', { traceId })]);
+  itCache = { services, catalog };
+  if (follow && itPosting) return followResolvers(tickets); // a new ticket is on its way: draw after it
   const trouble = services.filter((s) => s.status !== 'operational').length;
-  const fresh = freshRows(opened, tickets.map((t) => [t.id, `${t.status} ${t.updates.length}`]));
+  const fresh = freshRows(opened, tickets.map((t) => [t.id, `${t.status} ${t.updates.length} ${t.resolver?.state ?? ''} ${t.resolver?.lifespan ?? ''}`]));
   if (!fresh) return; // a newer render draws
+  // The update lists the person opened stay open when the list is drawn again.
+  const openUpdates = new Set([...document.querySelectorAll('#main details.updates[open]')].map((d) => d.dataset.ticket));
   const main = drawMain(h`
     <div class="page">
       <div class="page-head">
@@ -580,13 +591,56 @@ async function renderIt() {
         <div class="list">${raw(tickets.length ? tickets.map((t) => ticketItem(t, fresh.has(t.id))).join('') : '<p class="empty">No tickets yet.</p>')}</div>
       </section>
     </div>`);
+  for (const d of main.querySelectorAll('details.updates')) if (openUpdates.has(d.dataset.ticket)) d.open = true;
   showFresh(main);
+  followResolvers(tickets);
   const form = document.getElementById('ticket-form');
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     const body = Object.fromEntries(new FormData(form));
-    act(form.querySelector('button'), () => api('/it/api', '/me/tickets', { method: 'POST', body }), 'Ticket opened');
+    act(form.querySelector('button'), async () => {
+      itPosting = true;
+      try {
+        return await api('/it/api', '/me/tickets', { method: 'POST', body });
+      } finally {
+        itPosting = false;
+      }
+    }, 'Ticket opened');
   });
+}
+
+// While a resolver agent is on its way or works on one of the tickets, the list follows it: every 3
+// seconds until it reports, then once more after its lifespan ends, when the IT server has asked the
+// identity server.
+function followResolvers(tickets) {
+  clearTimeout(itTimer);
+  const live = tickets.map((t) => t.resolver).filter((r) => r?.state === 'onboarding' || (r?.agentId && r.lifespan !== 'EXPIRED'));
+  if (!live.length) return;
+  const working = live.some((r) => !['resolved', 'unresolved', 'failed'].includes(r.state));
+  const wait = working ? 3000 : Math.max(3000, Math.min(...live.map((r) => Date.parse(r.validUntil))) - Date.now() + 8000);
+  itTimer = setTimeout(function tick() {
+    if (currentView() !== '/it-help') return;
+    if (document.hidden || itPosting) {
+      itTimer = setTimeout(tick, 3000);
+      return;
+    }
+    const turn = ++turns;
+    renderIt({ follow: true }).catch((err) => {
+      if (turn === turns) showMainError(err);
+    });
+  }, wait);
+}
+
+const clock = (iso) => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+
+// The resolver agent onboarded for a ticket: who it is, what it is doing, and where its lifespan stands.
+function resolverBy(r) {
+  if (!r) return '';
+  if (r.state === 'unavailable') return '<div class="by"><span>resolver</span><span class="muted small">none could be onboarded</span></div>';
+  if (r.state === 'onboarding') return '<div class="by"><span>resolver</span><span class="muted small">Onboarding an agent</span></div>';
+  const doing = { assigned: 'Starting', working: 'Working on it', resolved: 'Resolved it', unresolved: 'Left it for the IT team', failed: "Didn't finish" }[r.state] ?? r.state;
+  const life = r.lifespan === 'EXPIRED' ? 'Expired' : `Lifespan ends ${clock(r.validUntil)}`;
+  return h`<div class="by"><span>resolver</span><span class="chain" role="img" aria-label="${r.name}, on its own"><span class="hand resolver">${r.name}</span></span><span class="resolver-state">${doing}. <span class="${r.lifespan === 'EXPIRED' ? 'expired' : ''}">${life}</span></span></div>`;
 }
 
 function ticketItem(t, fresh = false) {
@@ -596,9 +650,9 @@ function ticketItem(t, fresh = false) {
       <div>
         <div class="title">${t.title}</div>
         <div class="meta">${t.id}, opened ${ago(t.createdAt)}</div>
-        <details class="updates"><summary>${t.updates.at(-1).text}</summary><ol>${raw(t.updates.map((u) => h`<li>${u.text} <span class="muted">(${ago(u.at)})</span></li>`).join(''))}</ol></details>
+        <details class="updates" data-ticket="${t.id}"><summary>${t.updates.at(-1).text}</summary><ol>${raw(t.updates.map((u) => h`<li>${u.text} <span class="muted">(${ago(u.at)})</span></li>`).join(''))}</ol></details>
       </div>
-      <div class="by">${raw(filed ? h`<span>filed</span>${raw(filed)}` : '')}</div>
+      <div class="who-did">${raw(filed ? h`<div class="by"><span>filed</span>${raw(filed)}</div>` : '')}${raw(resolverBy(t.resolver))}</div>
       <div class="end"><span class="status ${esc(t.status.replace(' ', '-'))}">${t.status}</span></div>
     </div>`;
 }

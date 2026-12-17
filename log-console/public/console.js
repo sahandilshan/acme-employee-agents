@@ -6,6 +6,7 @@ const SERVICES = {
   'it-agent': 'IT agent',
   'hr-server': 'HR server',
   'it-server': 'IT server',
+  'it-resolver': 'IT resolvers',
 };
 // Filled from /names.json before the first render: agent and people IDs are settings.
 const AGENTS = {};
@@ -24,8 +25,10 @@ const esc = (value) => String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&
 const personName = (sub) => PEOPLE[sub] ?? sub;
 const isPerson = (sub) => Boolean(sub) && !AGENTS[sub];
 
-// A person the settings don't name gets the first name their token carries.
+// A person the settings don't name gets the first name their token carries. Agents onboarded while
+// the sample runs (resolvers) and the IT service name themselves on their lines.
 function learn(e) {
+  for (const [id, a] of Object.entries(e.names ?? {})) if (id && a?.name && !AGENTS[id]) AGENTS[id] = { name: String(a.name), cls: a.cls === 'resolver' ? 'resolver' : 'other' };
   const c = e.claims;
   if (c?.sub && isPerson(c.sub) && !PEOPLE[c.sub] && (c.name || c.username)) PEOPLE[c.sub] = String(c.name ?? c.username).split(' ')[0];
 }
@@ -48,7 +51,7 @@ function sentence(e) {
       if (t === 'connect') return 'Refused the connection';
       return `${ok ? 'Allowed' : 'Refused'} ${t}`;
     case 'TOKEN':
-      if (!ok) return 'Could not refresh a token';
+      if (!ok) return t === 'client_credentials' ? 'Was refused its own token' : 'Could not refresh a token';
       return {
         client_credentials: 'Got its own token',
         cached: 'Reused a token it holds',
@@ -69,6 +72,16 @@ function sentence(e) {
       if (t.startsWith('needed')) return `Needs the person's approval for ${server}`;
       return 'Forgot what the person approved';
     }
+    case 'AGENT': {
+      const name = AGENTS[e.agent]?.name ?? 'an agent';
+      if (t === 'onboard') return ok ? `Onboarded ${name}` : 'Could not onboard a resolver agent';
+      if (t === 'lifespan') return ok ? (e.phase === 'EXPIRED' ? `${name} has expired` : `Checked ${name}'s lifespan: ${e.phase ?? 'unknown'}`) : `Could not read ${name}`;
+      if (t === 'delete') return `Deleted ${name}`;
+      if (t === 'clean up') return 'Could not clean up expired resolvers';
+      return 'Resolver agents are off';
+    }
+    case 'WORK':
+      return { working: 'Started work on its ticket', resolved: 'Resolved its ticket', unresolved: 'Left its ticket for the IT team', rules: 'Decided with its rules: Gemini did not answer' }[t] ?? `Work: ${t}`;
     case 'ERROR':
       return 'Failed';
     default:

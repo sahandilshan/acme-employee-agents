@@ -16,6 +16,8 @@
   --hr-wash: #efe9fb;
   --it: #b45309;
   --it-wash: #fbf0dc;
+  --resolver: #0f766e;
+  --resolver-wash: #e2f3f0;
   --allow: #1e864a;
   --allow-wash: #e4f3ea;
   --deny: #c2412d;
@@ -92,6 +94,7 @@ main { overflow: auto; min-height: 0; }
 .svc.hr-agent { background: var(--hr-wash); color: #5a35ad; }
 .svc.it-agent { background: var(--it-wash); color: #9a4e1b; } /* the --it hue, darker, so text reads on the wash */
 .svc.hr-server, .svc.it-server { background: transparent; color: var(--ink); box-shadow: inset 0 0 0 1.5px var(--line-strong); }
+.svc.it-resolver { background: var(--resolver-wash); color: #0b5e57; }
 .mark { font-weight: 800; margin-right: 6px; }
 .mark.ALLOW { color: var(--allow); }
 .mark.DENY { color: var(--deny); }
@@ -103,6 +106,7 @@ main { overflow: auto; min-height: 0; }
 .chain .hand + .hand { padding-left: 12px; clip-path: polygon(0 0, calc(100% - 6px) 0, 100% 50%, calc(100% - 6px) 100%, 0 100%, 6px 50%); }
 .chain .hand.hr { background: var(--hr); }
 .chain .hand.it { background: var(--it); }
+.chain .hand.resolver { background: var(--resolver); }
 .chain .hand.other { background: var(--slate); }
 .chain .for, .chain .alone { display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px; border-radius: 999px; border: 1.5px solid var(--person); color: var(--person); background: var(--person-wash); }
 .chain .for { margin-left: 6px; }

@@ -1,14 +1,15 @@
 # Employee agents with Choreo Identity & Access Management
 
-A small company, Acme, gives its employees an HR agent. The agent books leave, answers policy questions, and hands IT problems to an IT agent. Every agent has its own identity in Choreo Identity & Access Management, and every server it calls checks who is acting, for whom, and with which permission.
+A small company, Acme, gives its employees an HR agent. The agent books leave, answers policy questions, and hands IT problems to an IT agent. Every new IT ticket gets a resolver agent of its own, onboarded for that ticket, whose lifespan ends five minutes later. Every agent has its own identity in Choreo Identity & Access Management, and every server it calls checks who is acting, for whom, and with which permission.
 
-The sample shows three patterns:
+The sample shows four patterns:
 
 | Pattern | Example | Token the server sees |
 |---|---|---|
 | An agent acting on its own | "Which days are holidays in March?" | The HR agent's own token (client credentials) |
 | An agent acting for a person | "Book March 10 to 14 as annual leave" | Maya's token, issued to the HR agent after she approves it, with `act: HR agent` |
 | An agent calling another agent | "Raise a ticket for my VPN" | Maya's token, exchanged by the IT agent, with `act: IT agent > HR agent` |
+| An agent onboarded for one job | Open an IT ticket | The resolver agent's own token, with no permissions; the IT server lets it work on its own ticket only, and the token stops coming when the agent's lifespan ends |
 
 An employee portal, the two agents, an HR server and an IT server, and a log console that shows every allow and refuse decision as it happens run on your machine with Docker Compose. People and agents sign in with your organization in Choreo Identity & Access Management.
 
@@ -49,6 +50,8 @@ Sign in as Maya, open the log console in a second window, and ask the HR agent e
 3. **"Is the VPN down?"** The HR agent asks the IT agent. Both act on their own: service status is not personal.
 4. **"My VPN keeps dropping. Raise a ticket for me."** After Maya approves IT tickets, the HR agent sends the IT agent its own token plus Maya's. The IT agent exchanges Maya's token for one that names both agents and carries only the permission it needs, then opens the ticket. The ticket shows the full chain: IT agent via the HR agent, for Maya.
 
+Then open **IT help** in the portal and open a ticket, for example category Software, title "Mail does not sync on my phone". The IT service onboards a new agent for it, **IT Resolver for IT-1045** for example, with a lifespan of five minutes. The ticket shows the resolver working on it, then whether it resolved the ticket or left it for the IT team: the resolver decides on its own, from the closest help article and the service status. Five minutes later the ticket shows the resolver as **Expired**, and the log console shows Choreo Identity & Access Management refusing it a token.
+
 Then sign out and sign in as Arjun: ask **"What is pending for me?"** and **"Approve LV-2103"**. Then try Leo: the HR Agent's panel tells him it isn't part of his role, and the log console shows the refusal.
 
 To show two people side by side, for example Maya asking for leave and Arjun approving it, sign in the second person in a private window or another browser profile. Tabs of one browser window share one sign-in session, so a second sign-in there stops and offers to sign the first person out.
@@ -75,7 +78,7 @@ To show the sample to others, follow [docs/demo-script.md](docs/demo-script.md).
 ./reset.sh
 ```
 
-This rebuilds anything you changed and puts the sample back to how it started: the servers, agents and log console start empty, and open portal tabs sign out, from the portal and from Choreo Identity & Access Management, on their next load. Consents live in your organization and stay. Nothing is kept on disk, so `docker compose down` followed by `docker compose up -d` does the same.
+This rebuilds anything you changed and puts the sample back to how it started: the servers, agents and log console start empty, and open portal tabs sign out, from the portal and from Choreo Identity & Access Management, on their next load. Consents live in your organization and stay. The IT server deletes the expired resolver agents the IT service created as it starts. Nothing is kept on disk, so `docker compose down` followed by `docker compose up -d` does the same.
 
 ## How it works
 
@@ -93,6 +96,9 @@ This rebuilds anything you changed and puts the sample back to how it started: t
   IT agent ──── own token (it.status, it.kb) ──►  IT MCP server
            ──── exchanged token,  ─────────────►  IT MCP server
                 act=IT agent > HR agent
+
+  IT server ─── own token (org) ───────────────►  agents API: onboards a resolver per ticket
+  Resolver ──── own token, no permissions ─────►  IT server, its own ticket only
 ```
 
 ### Who may call what
@@ -103,7 +109,7 @@ Your organization holds six resource servers. Each token names exactly one of th
 |---|---|---|
 | HR API `https://hr.acme.example/api` | People, through the portal | `leave:view`, `leave:apply`, `leave:approve` |
 | HR MCP `https://hr.acme.example/mcp` | The HR agent | `hr.calendar` (own), `hr.plan`, `hr.request`, `hr.team`, `hr.decide` (for a person) |
-| IT API `https://it.acme.example/api` | People, through the portal | `ticket:view`, `ticket:create` |
+| IT API `https://it.acme.example/api` | People, through the portal; a resolver agent, for its own ticket | `ticket:view`, `ticket:create` (a resolver holds none) |
 | IT MCP `https://it.acme.example/mcp` | The IT agent | `it.status`, `it.kb` (own), `it.ticket.create`, `it.ticket.read` (for a person) |
 | HR agent chat `https://hr-agent.acme.example` | People, through the portal | `agent:access` |
 | IT agent tasks `https://it-agent.acme.example` | The HR agent | `it-agent:invoke` |
@@ -119,6 +125,7 @@ Roles grant the permissions:
 | `acme-intern` | Leo | `leave:view`, `leave:apply`, `ticket:view`, `ticket:create` |
 | `acme-hr-agent-role` | HR agent | `hr.calendar`, `it-agent:invoke` |
 | `acme-it-agent-role` | IT agent | `it.status`, `it.kb` |
+| Resolver onboarding | The IT service's application | The organization permission (`org`) of the identity server's own resource server, which lets it list, create and delete agents |
 
 The IT agent holds no ticket permission of its own. It can open a ticket only with a person's authority, which it gets by exchanging that person's token.
 
@@ -129,6 +136,7 @@ Every service verifies a token's signature against your organization's keys, its
 - **HR and IT REST APIs** accept a person's own token from the portal: no `act` claim, issued to the `acme-portal` client, holding the route's permission.
 - **HR and IT MCP servers** accept their own agent only: the agent's own token, or a person's token whose current actor (`act.sub`) is that agent. Each tool says whether it runs as the agent or for a person, and which permission it needs.
 - **The HR agent** accepts chat only with a person's portal token holding `agent:access`. It decides on leave only when your message names the request (for example `LV-2103`), and the HR server leaves team members' notes out of what the agent's model reads.
+- **The IT server's resolver API** accepts only the own token of the agent the IT server onboarded for the ticket in the path. A resolver holds no permissions: the assignment is the permission.
 - **The IT agent** accepts tasks only with an agent's own token holding `it-agent:invoke`, which only the HR agent's role grants. An attached person token must be for the IT MCP server and name the calling agent as its current actor.
 
 ### The three kinds of token
@@ -157,6 +165,18 @@ The same person's token after the IT agent exchanged it (RFC 8693) for one tool:
 
 An exchanged token can carry only permissions the person's token already had. The IT agent asks for just the one each tool needs.
 
+### Resolver agents
+
+When a ticket opens, on the IT help page or through the agents, the IT server onboards a resolver agent for it:
+
+1. The IT server signs in as the IT service, with an application of its own (client credentials only). Its role grants the organization permission, so its token can create agents.
+2. It creates the agent with `POST /agents`: client credentials only, a secret of its own, the IT Agent's agent type and organization unit, and `validUntil` five minutes ahead (`RESOLVER_LIFESPAN_SECONDS`). The IT service owns the agents it creates.
+3. The resolver signs in with its own secret for the IT API and gets a token with no permissions. The IT server lets that token read and update only the ticket it onboarded the agent for.
+4. The resolver decides on its own whether it can resolve the ticket: with Gemini, or with a few rules when there is no key. It reports that it is working on the ticket, then the result.
+5. When the lifespan ends, Choreo Identity & Access Management reports the agent `EXPIRED` and refuses it tokens. The IT server checks both and logs them, and once the agent is reported `EXPIRED`, the ticket shows the resolver as Expired. A resolver that stops before it reports a result leaves the ticket to the IT team.
+
+Expired resolvers stay in your organization until the IT server starts again, for example with `./reset.sh`: it then deletes the expired agents the IT service created whose names start with "IT Resolver". Without `IT_SERVICE_CLIENT_ID` and `IT_SERVICE_CLIENT_SECRET`, tickets open without a resolver.
+
 ## Logs
 
 Every service writes one line per decision to its terminal (`docker compose logs -f hr-server`) and sends it to the log console:
@@ -184,7 +204,10 @@ All settings live in `.env`; see `.env.example`.
 | `HR_AGENT_CLIENT_SECRET`, `IT_AGENT_CLIENT_SECRET` | none | The agents' client secrets |
 | `MAYA_USER_ID`, `ARJUN_USER_ID`, `LEO_USER_ID` | empty | User IDs that link each person to their sample leave and tickets |
 | `HR_AGENT_REDIRECT_URI` | `http://localhost:PORTAL_PORT/agent/callback` | Where a person comes back after they approve the HR agent: see [docs/set-up-acme.md](docs/set-up-acme.md) |
-| `GEMINI_API_KEY` | empty | Gemini key for both agents. Empty: keyword router |
+| `IT_SERVICE_CLIENT_ID`, `IT_SERVICE_CLIENT_SECRET` | empty | The IT service's application, which onboards resolver agents. Empty: no resolvers |
+| `RESOLVER_LIFESPAN_SECONDS` | `300` | How long each resolver agent lives, from 30 seconds to a day |
+| `AGENT_ADMIN_SCOPES` | `org` | The permission the IT service asks for, on the identity server's own resource server |
+| `GEMINI_API_KEY` | empty | Gemini key for both agents and the resolvers. Empty: keyword router, and rules for the resolvers |
 | `GEMINI_MODEL` | `gemini-3.8-flash` | Gemini model |
 | `PORTAL_PORT`, `LOG_CONSOLE_PORT` | `3000`, `3100` | Ports on your machine |
 | `LOG_KEY` | see file | Key the services use to send lines to the log console |
@@ -195,10 +218,10 @@ All settings live in `.env`; see `.env.example`.
 |---|---|
 | `portal/` | The employee portal: page, sign-in, and a pass-through to the servers and the HR agent |
 | `hr-agent/`, `it-agent/` | The agents: token handling, tools, and the keyword router used without Gemini |
-| `hr-server/`, `it-server/` | REST API and MCP server of each system, with sample data |
+| `hr-server/`, `it-server/` | REST API and MCP server of each system, with sample data; the IT server also onboards the resolver agents (`it-server/resolvers.js`) |
 | `log-console/` | The log console |
 | `docs/set-up-acme.md` | What to create in Choreo Identity & Access Management, and the settings that point the sample at it |
-| `docs/demo-script.md` | A 15-minute walkthrough for showing the sample to others |
+| `docs/demo-script.md` | A 20-minute walkthrough for showing the sample to others |
 | `reset.sh`, `try-bypass.sh` | Start over; try the shortcut the IT server refuses |
 | `lib/` | Shared code: token checks, the gate every server uses, decision logging, the MCP client, the Gemini loop |
 

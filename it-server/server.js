@@ -2,6 +2,8 @@
 //   /api  REST for people, with their own token from the portal (ticket:*)
 //   /mcp  MCP for the IT agent only, with its own token or a person's token it obtained by
 //         token exchange (it.*). A person's token held by any other agent is refused at the door.
+//   /resolver  for resolver agents: each new ticket gets one, onboarded on the spot (resolvers.js).
+//         Only the agent assigned to a ticket gets in, and only for that ticket.
 
 import express from 'express';
 import { z } from 'zod';
@@ -11,11 +13,23 @@ import { createGate } from '../lib/gate.js';
 import { actChain } from '../lib/tokens.js';
 import { mountMcp, result, refused } from '../lib/mcp.js';
 import * as it from './tickets.js';
+import { createResolvers } from './resolvers.js';
 
 const log = createLogger('it-server');
 const gate = createGate({ log, restAudience: resources.itApi, mcpAudience: resources.itMcp, agentId: agents.it });
 const app = express();
 app.use(express.json());
+
+const port = Number(env('PORT', '8001'));
+const resolvers = createResolvers({ log, selfUrl: `http://127.0.0.1:${port}` });
+
+// Opens a ticket and onboards its resolver agent. Waits a few seconds for the agent to exist, so the
+// answer can name it; past that the ticket is returned and the agent joins on its own.
+async function openTicket(trace, ...args) {
+  const ticket = it.open(...args);
+  if (resolvers.enabled) await Promise.race([resolvers.onboard(ticket, trace), new Promise((r) => setTimeout(r, 6000))]);
+  return ticket;
+}
 
 const fail = (res, err) => res.status(err instanceof it.TicketError ? 400 : 500).json({ error: 'request_failed', message: err.message });
 
@@ -24,10 +38,22 @@ const fail = (res, err) => res.status(err instanceof it.TicketError ? 400 : 500)
 app.get('/api/status', gate.rest('ticket:view'), (_req, res) => res.json(it.status()));
 app.get('/api/catalog', gate.rest('ticket:view'), (_req, res) => res.json(it.catalog));
 app.get('/api/me/tickets', gate.rest('ticket:view'), (req, res) => res.json(it.myTickets(req.claims.sub)));
-app.post('/api/me/tickets', gate.rest('ticket:create'), (req, res) => {
+app.post('/api/me/tickets', gate.rest('ticket:create'), async (req, res) => {
   try {
     const name = req.claims.name ?? req.claims.username;
-    res.status(201).json(it.open(req.claims.sub, name, req.body ?? {}, { channel: 'portal', chain: [] }));
+    res.status(201).json(await openTicket(req.trace, req.claims.sub, name, req.body ?? {}, { channel: 'portal', chain: [] }));
+  } catch (err) {
+    fail(res, err);
+  }
+});
+
+// --- REST, for the resolver agent assigned to a ticket ------------------------------------------
+
+const assigned = gate.assigned((id) => it.get(String(id)));
+app.get('/resolver/tickets/:id', assigned, (req, res) => res.json(it.resolverContext(req.ticket)));
+app.post('/resolver/tickets/:id/report', assigned, (req, res) => {
+  try {
+    res.json(it.resolverReport(req.ticket, req.body ?? {}));
   } catch (err) {
     fail(res, err);
   }
@@ -73,7 +99,7 @@ function registerTools(server, ctx) {
       priority: z.enum(['low', 'normal', 'high']).default('normal'),
     },
   }, run('raise_ticket', { runsAs: 'delegated', need: 'it.ticket.create' }, (args) =>
-    it.open(claims.sub, claims.name ?? claims.username, args, { channel: 'it-agent', chain: actChain(claims) })));
+    openTicket(ctx.trace, claims.sub, claims.name ?? claims.username, args, { channel: 'it-agent', chain: actChain(claims) })));
 
   server.registerTool('my_ticket_updates', {
     title: 'My ticket updates',
@@ -85,5 +111,7 @@ function registerTools(server, ctx) {
 mountMcp(app, { name: 'acme-it', resource: resources.itMcp, gate, registerTools });
 
 app.get('/health', (_req, res) => res.json({ ok: true }));
-const port = Number(env('PORT', '8001'));
-app.listen(port, () => console.log(`[it-server] REST /api and MCP /mcp on :${port}`));
+app.listen(port, () => {
+  console.log(`[it-server] REST /api, MCP /mcp and /resolver on :${port}`);
+  resolvers.cleanUp(); // expired resolvers from an earlier run
+});

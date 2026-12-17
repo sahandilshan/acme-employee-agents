@@ -20,6 +20,7 @@
   --hr-wash: #efe9fb;
   --it: #b45309;
   --it-wash: #fbf0dc;
+  --resolver: #0f766e;
 
   --allow: #1e864a;
   --deny: #c2412d;
@@ -100,6 +101,7 @@ p { margin: 0; }
 .chain .via { align-self: center; margin: 0 6px; font-weight: 500; color: var(--slate); }
 .chain .hand.hr { background: var(--hr); }
 .chain .hand.it { background: var(--it); }
+.chain .hand.resolver { background: var(--resolver); }
 /* An actor the portal has no name for. */
 .chain .hand.other { background: var(--slate); }
 .chain .for {
@@ -219,6 +221,8 @@ section.block { display: grid; gap: 14px; }
 .item .meta { font-size: 13.5px; color: var(--slate); }
 .item .who-did { display: grid; gap: 6px; }
 .item .by { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 13px; color: var(--slate); }
+.item .resolver-state { color: var(--ink); }
+.item .resolver-state .expired { color: var(--deny); font-weight: 600; }
 /* In a narrow column a long chain ("IT Agent via HR Agent, for Maya") wraps instead of running into the next one. */
 .item .chain { flex-wrap: wrap; row-gap: 4px; }
 .item .end { display: flex; gap: 8px; align-items: center; justify-content: flex-end; }

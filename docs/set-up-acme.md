@@ -14,6 +14,7 @@ Keep the resource server identifiers and permission strings below: the servers c
 | Portal | A browser application (public client): authorization code with PKCE, redirect URI `PORTAL_URL/callback`, post-logout redirect URI `PORTAL_URL/`. Access token: `username` and `name`. ID token: `username`, `name`, `given_name` and `email`, with the `profile` scope giving `name`, `given_name`, `family_name` and `username`; the portal greets people by these. Sign in with the shared sign-in flow below, and give it a sign-out flow so sign-out works |
 | HR Agent | Client credentials for its own token, which must carry `sub_type`: the IT Agent accepts only callers whose `sub_type` is `agent`. To act for people: authorization code with PKCE, refresh token, redirect URI `PORTAL_URL/agent/callback` (or another name for your machine, see below), people of the person user type, and `username` and `name` in the person's token. Sign people in with the shared sign-in flow below, and set the HR Agent's consent to always prompt, so every approval shows the consent screen even when the person approved before |
 | IT Agent | Client credentials for its own token, and token exchange so it can exchange a person's token from the HR Agent, with `username` and `name` in the result. It acts for people only through token exchange, so it needs no authorization code grant or redirect URI |
+| IT service | Optional: without it, tickets open without a resolver agent. An application with client credentials only, for example of the Backend service type. Give it a role with the organization permission (`org`) of the identity server's own resource server, **Data Plane** in the console's permission picker: the console offers the agent permissions only as part of it, so this role can manage everything in its organization unit, not only agents. Add `ouId` to its access token: the agents API acts only in the organization unit a token names. Resolver agents get the IT Agent's agent type and organization unit, and need no roles |
 | CORS | Allow the origin `PORTAL_URL`: the portal calls the token endpoint from the browser |
 | Shared sign-in flow | One authentication flow for both the portal and the HR Agent: check for a sign-in session, password, session, authorization check, then consent. Give the consent step a condition so it runs for the HR Agent only: key `{{ctx(clientId)}}`, value the HR Agent's client ID, and, when skipped, go to the step after consent. A sign-in session belongs to one flow, so sharing it means a person signed in to the portal approves the HR Agent on the consent screen alone, without the password again, and the portal gets its other two tokens from that session without a consent screen |
 | Logos | Give the portal and the HR Agent a logo URL (a `data:` URL works), so the sign-in and consent pages show their pictures |
@@ -57,6 +58,9 @@ IT_AGENT_CLIENT_SECRET=
 MAYA_USER_ID=                        # user IDs: the sub of each person's tokens
 ARJUN_USER_ID=
 LEO_USER_ID=
+
+IT_SERVICE_CLIENT_ID=                # optional: the IT service's application, which onboards resolver agents
+IT_SERVICE_CLIENT_SECRET=
 ```
 
 The sample uses `IAM_URL` both as the issuer it checks in every token and as the base of the `/oauth2/authorize`, `/oauth2/token` and `/oauth2/jwks` endpoints. Check that the discovery document's `token_endpoint` is `IAM_URL/oauth2/token`; an issuer that differs from its endpoint base isn't supported.
@@ -66,6 +70,8 @@ An agent's ID and its client ID are different values. The servers check the ID, 
 The user IDs link Maya, Arjun and Leo to their leave and tickets in the HR and IT servers' sample data, and make Arjun the manager of Maya and Leo. A person whose ID isn't set still signs in, as an employee with no sample leave or tickets; without `ARJUN_USER_ID`, Arjun has no team to manage.
 
 Compose stops if `IAM_URL`, the portal and agent IDs, or an agent secret is missing.
+
+The IT server asks for the IT service's token with `scope=org` and `resource=IAM_URL`, the identity server's own resource server. If your organization names that permission differently, set it in `AGENT_ADMIN_SCOPES`.
 
 ## 3. Run it
 

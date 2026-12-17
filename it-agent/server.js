@@ -148,6 +148,7 @@ app.post('/tasks', async (req, res) => {
       ? `This task is for ${personName}. You may use raise_ticket and my_ticket_updates for them, and service_health and troubleshoot for context.`
       : 'This task is for nobody in particular: use only service_health and troubleshoot.',
     'Raise a ticket only when the task asks for one. Mention ticket IDs and service status plainly.',
+    'A new ticket may come back with a resolver agent onboarded for it: name that agent and say it is working on the ticket.',
   ].join(' ');
   try {
     const out = await model.run({ system, history: [], text: String(task ?? ''), context: { person: person?.claims, personName }, execTool });

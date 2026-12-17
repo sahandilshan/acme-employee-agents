@@ -113,3 +113,72 @@ export function open(personId, personName, { category = 'other', title, descript
   tickets.push(ticket);
   return ticket;
 }
+
+export function get(id) {
+  return tickets.find((t) => t.id === id) ?? null;
+}
+
+const note = (ticket, text) => ticket.updates.push({ at: new Date().toISOString(), text });
+
+// A resolver is done with its ticket in any of these states; its lifespan may still run.
+const FINISHED = ['resolved', 'unresolved', 'failed'];
+
+// While the IT service creates the agent, so the ticket shows one is on its way.
+export function resolverOnboarding(ticket) {
+  ticket.resolver = { state: 'onboarding' };
+}
+
+// The resolver agent onboarded for a ticket: { agentId, name, validUntil, state, lifespan }. Only the
+// agent named here may work on the ticket.
+export function assignResolver(ticket, { agentId, name, validUntil }) {
+  ticket.resolver = { agentId, name, validUntil, state: 'assigned', lifespan: 'ACTIVE' };
+  note(ticket, `${name} was onboarded to work on this ticket.`);
+}
+
+export function resolverUnavailable(ticket) {
+  ticket.resolver = { state: 'unavailable' };
+  note(ticket, 'No resolver agent could be onboarded. The IT team will pick this up.');
+}
+
+// What the assigned resolver reports: working, then resolved or unresolved, with a note for the person.
+export function resolverReport(ticket, { state, note: text }) {
+  if (!['working', 'resolved', 'unresolved'].includes(state)) throw new TicketError('state is working, resolved or unresolved.');
+  if (FINISHED.includes(ticket.resolver.state)) throw new TicketError('The resolver has already finished this ticket.');
+  if (ticket.resolver.lifespan === 'EXPIRED') throw new TicketError("The resolver's lifespan has ended.");
+  const words = typeof text === 'string' ? text.replace(/\s+/g, ' ').trim().slice(0, 400) : '';
+  ticket.resolver.state = state;
+  if (state === 'working') {
+    ticket.status = 'in progress';
+    note(ticket, `${ticket.resolver.name} is working on it.`);
+  } else if (state === 'resolved') {
+    ticket.status = 'resolved';
+    note(ticket, `${ticket.resolver.name} resolved it. ${words}`.trim());
+  } else {
+    ticket.status = 'open';
+    note(ticket, `${ticket.resolver.name} couldn't resolve it and left it for the IT team. ${words}`.trim());
+  }
+  return ticket;
+}
+
+// The resolver stopped before it reported a result: the IT team takes the ticket.
+export function resolverFailed(ticket) {
+  if (FINISHED.includes(ticket.resolver.state)) return;
+  ticket.resolver.state = 'failed';
+  ticket.status = 'open';
+  note(ticket, `${ticket.resolver.name} couldn't finish. The IT team will pick this up.`);
+}
+
+// The identity server reports the resolver's lifespan ended: it no longer issues the agent tokens.
+export function resolverExpired(ticket) {
+  ticket.resolver.lifespan = 'EXPIRED';
+  if (!FINISHED.includes(ticket.resolver.state)) {
+    ticket.status = 'open';
+    note(ticket, `${ticket.resolver.name}'s lifespan ended before it finished. The IT team will pick this up.`);
+  }
+}
+
+// What a resolver may read about its ticket: the ticket, the closest help article and the service status.
+export function resolverContext(ticket) {
+  const { id, title, description, category, priority, personName } = ticket;
+  return { ticket: { id, title, description, category, priority, personName }, help: troubleshoot(`${title} ${description}`), services };
+}

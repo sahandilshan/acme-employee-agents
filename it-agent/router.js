@@ -64,7 +64,7 @@ export async function router({ text, context, execTool }) {
     if (result.refused) return { reply: `I couldn't open the ticket: ${result.refused}` };
     const known = health?.services?.find((s) => s.status !== 'operational');
     return {
-      reply: `Opened ${result.id} "${result.title}" for ${context.personName}.${known ? ` ${statusLine(known)}` : ''}`,
+      reply: `Opened ${result.id} "${result.title}" for ${context.personName}.${result.resolver?.name ? ` ${result.resolver.name} was onboarded to work on it.` : ''}${known ? ` ${statusLine(known)}` : ''}`,
     };
   }
 
